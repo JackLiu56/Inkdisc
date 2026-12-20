@@ -1,0 +1,41 @@
+# Place this directory at examples/inkdisc in the DISC SDK.
+SDK_ROOT ?= ../..
+TP := $(SDK_ROOT)/third_party
+DRV := $(TP)/lv_drivers
+CROSS_COMPILE ?= $(SDK_ROOT)/toolchain/bin/mips-linux-gnu-
+CC := $(CROSS_COMPILE)gcc
+B := build
+APP := $(B)/tfcard/apps/inkdisc
+CPPFLAGS := -I$(SDK_ROOT)/include -I$(TP)/lvgl/include -I$(TP)/lvgl/include/lvgl/src \
+  -I$(TP)/freetype/include/freetype2 -I$(DRV) -I$(DRV)/display -I$(DRV)/indev \
+  -D_GNU_SOURCE -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE \
+  -DMAKE_SCREEN_RESOLUTION=2 -DMAKE_FBIO_WAITFORVSYNC -DLV_MAKE_BY_MIPS
+CFLAGS := -std=gnu11 -O2 -Wall -Wextra -MMD -MP
+LDFLAGS := -no-pie -Wl,--dynamic-linker=/lib/ld-linux-mipsn8.so.1 -Wl,-rpath,'$$ORIGIN'
+OBJ := $(B)/reader.o $(B)/fbdev.o $(B)/evdev.o
+HW := $(SDK_ROOT)/lib/libdisc_hw.so.1
+LIBS := $(TP)/lvgl/lib/liblvgl.a $(TP)/freetype/lib/libfreetype.a \
+  $(HW) $(TP)/tinyalsa/lib/libtinyalsa.so.1.1.1
+
+.PHONY: all package clean
+all: $(B)/inkdisc
+
+$(B):
+	mkdir -p $@
+$(B)/reader.o: reader.c text.h paint.h disc.h Makefile | $(B)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(B)/evdev.o: $(DRV)/indev/evdev.c | $(B)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(B)/inkdisc: $(OBJ) $(LIBS) Makefile
+	$(CC) $(LDFLAGS) $(OBJ) $(LIBS) -lm -pthread -ldl -o $@
+package: $(B)/inkdisc
+	mkdir -p $(APP)/licenses $(B)/tfcard/Books
+	install -m 0755 $(B)/inkdisc $(HW) $(APP)/
+	install -m 0644 assets/app.json assets/icon.png assets/gbk.dat $(APP)/
+	install -m 0644 assets/licenses/*.txt $(APP)/licenses/
+	install -m 0644 assets/sample.txt $(B)/tfcard/Books/海边的旧唱片店.txt
+clean:
+	rm -rf build
+-include $(OBJ:.o=.d)

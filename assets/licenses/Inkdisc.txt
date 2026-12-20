@@ -1,0 +1,9 @@
+Inkdisc 1.1 for SNOWSKY DISC
+Portions of this software are copyright (C) 2020 The FreeType Project
+(www.freetype.org). All rights reserved.
+This software is based in part on the work of the FreeType Team.
+LVGL and lv_drivers are distributed under the MIT license. See the adjacent notices.
+libdisc_hw.so.1 is the unmodified binary supplied in the user's SNOWSKY DISC SDK.
+This personal build uses the firmware's system font and tinyalsa library.
+No system font is redistributed. Before public distribution check FiiO's SDK terms.
+The GBK conversion table was generated from Python's standard gbk codec.
