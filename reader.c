@@ -1,4 +1,4 @@
-/* Inkdisc 1.3 | TXT reader and music player for SNOWSKY DISC */
+/* Inkdisc 1.4.1 | TXT reader and music player for SNOWSKY DISC */
 #include "text.h"
 #include "paint.h"
 #include <errno.h>
@@ -29,7 +29,7 @@ static Byte *book;
 static Pos length, *pages, used, room, current, target;
 static int locating, failed, dirty, delay_save, update = 1, quit, theme, scale = 1;
 static const int sizes[] = {16, 19, 22, 25, 28};
-enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER };
+enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER, SOUND, FILTERS };
 static enum View return_view;
 static const unsigned delays[] = {30, 60, 120, 300, 600, 0};
 static unsigned timeout_sec = 120;
@@ -248,6 +248,7 @@ static int start_reader(const char *home) {
     unsigned a, b;
     load_language();
     load_timeout();
+    load_audio_settings();
     if (read_setting("style", &a, &b)) {
         if (a < 5)
             scale = (int)a;
@@ -419,7 +420,7 @@ static void toggle_menu(void) {
     update = 1;
 }
 static void tap(int x, int y) {
-    if (view == PLAYER || view == SONGS) { song_tap(x, y); return; }
+    if (view == PLAYER || view == SONGS || view == SOUND || view == FILTERS) { song_tap(x, y); return; }
     if ((view == SHELF && y >= 269 && y < 299 && x >= 126 && x <= 234) ||
         (view == MENU && y >= 269 && y <= 324 && x >= 144 && x <= 219)) {
         music_open();
@@ -659,7 +660,9 @@ static void paint_timeout(void) {
 static void paint(void) {
     t = themes[theme];
     box(0, 0, 360, 360, 0, t.bg);
-    if (view == PLAYER)
+    if (view == SOUND || view == FILTERS)
+        paint_sound();
+    else if (view == PLAYER)
         paint_player();
     else if (view == SONGS)
         paint_songs();

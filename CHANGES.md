@@ -1,17 +1,30 @@
-# Inkdisc 1.3
+# Inkdisc 1.4.1
 
-Changes relative to the Inkdisc-main 1.2 source package.
+The filter picker and the Sound screen now use the DISC menu labels.
+The IDs and the preference format are unchanged. An existing selection
+keeps the same SDK filter after an upgrade. Audio gain, volume, DRE,
+playback and reading behavior are unchanged.
 
-- Added local music playback from the library and reading menu. MP3, FLAC and WAV use the firmware decoder and wired output. The player shows elapsed time, the reported sample rate, playback status and volume.
-- Added folder browsing, automatic next track, previous, next, pause, resume and stop. Playback continues while reading and while the display sleeps.
-- Added a playback worker in `audio.h` and a bilingual browser and player in `music.h`. The reader and music browser keep separate file lists.
-- Updated `screen.h` for hardware controls and `disc.h` for queue advancement during display sleep. Volume keys turn pages again after Stop. The center of the reading screen always opens the menu once pagination is ready.
-- Updated the Makefile to include the decoder and tinyalsa headers and create the Music folder. Updated the English guides, test harness and previews.
-- Preserved the app name, icon, sample book, settings and reading positions. No preference migration is required.
+| SDK index | English | Chinese |
+| --- | --- | --- |
+| 0 | FAST_LL | 短延迟陡降 |
+| 1 | SLOW_LL | 短延时缓降 |
+| 2 | SLOW_PC | 缓降 |
+| 3 | FAST_PC | 陡降 |
+| 4 | NON_OS | 参考超级缓降 |
+| 5 | Wideband_FF | 参考短延时陡降 |
 
-## Physical device checks still needed
+# Inkdisc 1.4
 
-1. Use wired output with headphones off your ears. Try a 44.1 kHz stereo WAV at a low level, then an MP3 and a 48 kHz FLAC.
-2. Check pause, volume zero, manual track changes and automatic transitions between different rates.
-3. Open a book, turn pages, let the display time out and check that playback continues. Test the hardware keys before waking the display.
-4. Stop music, verify page keys, exit and confirm the original player works again. Check that the book position survives relaunch.
+Changes from Inkdisc 1.3 for the dual-CS43131 DISC.
+
+- Added 120 levels, a mute position, volume memory and a launch ceiling of 48. This is an independent scale. The maximum attenuation code at the loudest position is unchanged from 1.3.
+- Added a bilingual Sound screen with playback order, DRE, six PCM filters and a reset action for DAC overrides. The first run leaves both DAC options at SDK defaults.
+- Added repeat one, repeat all and shuffle alongside sequential playback.
+- Added source rate, bit depth, bitrate, total time and touch seeking when metadata allows. Long jumps use cancellable decoding and can take time.
+- Added buffered equal-rate automatic transitions. The player reopens the audio output for rate changes. Tracks containing padding may still have gaps.
+- Retained bilingual reading, TXT layout, reading progress, screen timeout, launcher icon and the sample book. New sound preferences use a separate file.
+
+## Validation
+
+The desktop tests exercise queue continuity, simulated rate changes, volume, fault handling, progress, UI navigation and screen sleep. The separate Windows stress test covers 96 synthetic tracks and 8,452,656 stereo frames. Test the DAC, output level, real decoder, touchscreen, DRE and filter changes on a physical unit. The optional WAV pair tests a four-second boundary with no intentional silence.

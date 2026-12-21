@@ -1,13 +1,67 @@
 /* Music browser and transport. Only the UI thread accesses the file lists. */
 #ifndef INK_MUSIC_H
 #define INK_MUSIC_H
-#include "audio.h"
 static enum View music_origin;
 static Entry *tracks, *playlist;
 static int ntracks, offset_song, truncated_list, position_song, list_count;
 static char music_dir[CAP] = ROOT "/Music", album_dir[CAP];
 static const char *browser_warning;
-static int toast_ms;
+#include "audio.h"
+static int toast_ms, scrub_x = -1, scrub_track = -1;
+static int audio_saved = 1, settings_due;
+static void load_audio_settings(void) {
+    unsigned v, packed;
+    volume_step = START_LIMIT;
+    play_mode = 0;
+    dac_choice = 0;
+    if (read_setting("sound_v1", &v, &packed) && v <= VOL_MAX && packed < 128 &&
+        ((packed >> 2) & 3) != 3 && (packed >> 4) <= 6) {
+        volume_step = v > START_LIMIT ? START_LIMIT : (int)v;
+        play_mode = (int)packed & 3;
+        dac_choice = (int)(packed >> 2);
+    }
+    audio_saved = 1;
+    settings_due = 0;
+}
+static void mark_audio_settings(void) { settings_due = 800; }
+static void save_audio_settings(void) {
+    if (!settings_due && audio_saved)
+        return;
+    int was = audio_saved;
+    unsigned packed = (unsigned)(READ_AUDIO(dac_choice) * 4 + READ_AUDIO(play_mode));
+    audio_saved = write_setting("sound_v1", (unsigned)READ_AUDIO(volume_step), packed);
+    if (was != audio_saved)
+        update = 1;
+    settings_due = 0;
+}
+static int seek_second(int x, int length_sec) {
+    if (x <= 55 || length_sec <= 1)
+        return 0;
+    if (x >= 305)
+        return length_sec - 1;
+    return (int)((int64_t)(x - 55) * length_sec / 250);
+}
+static int scrub_begin(int x, int y) {
+    int state = audio_state();
+    if (view != PLAYER || y < 126 || y > 162 || x < 33 || x > 327 ||
+        (state != A_PLAY && state != A_PAUSE) || READ_AUDIO(duration_sec) <= 0)
+        return 0;
+    scrub_x = x;
+    scrub_track = position_song;
+    update = 1;
+    return 1;
+}
+static void scrub_end(int x, int commit) {
+    if (scrub_x < 0)
+        return;
+    scrub_x = -1;
+    int d = READ_AUDIO(duration_sec);
+    if (commit && view == PLAYER && audio_live(audio_state()) && d > 0 &&
+        scrub_track == position_song && scrub_track == READ_AUDIO(playing_index))
+        audio_start(position_song, seek_second(x, d), READ_AUDIO(pause_track));
+    update = 1;
+}
+static void sound_tap(int x, int y);
 static int song_file(const char *name) {
     const char *ext = strrchr(name, '.');
     if (!ext)
@@ -90,16 +144,11 @@ static void song_page(int step) {
     }
 }
 static void play_index(int index) {
-    char file[CAP];
     if (index < 0 || index >= list_count)
         return;
     position_song = index;
-    if (join(file, album_dir, playlist[index].name))
-        audio_start(file);
-    else {
-        audio_stop();
-        SEND_AUDIO(transport, A_FILE);
-    }
+    scrub_x = -1;
+    audio_start(index, 0, 0);
     update = 1;
 }
 static void choose_song(int k) {
@@ -129,6 +178,7 @@ static void choose_song(int k) {
         return;
     }
     memcpy(next, tracks + start, sizeof *next * (size_t)count);
+    audio_stop(); /* Join before replacing the immutable queue snapshot. */
     free(playlist);
     playlist = next;
     list_count = count;
@@ -137,20 +187,37 @@ static void choose_song(int k) {
     play_index(k - start);
 }
 static void shift_song(int delta) {
-    if (list_count)
+    if (!list_count)
+        return;
+    if (delta > 0 && READ_AUDIO(play_mode) == RANDOM_TRACK) {
+        static uint32_t seed = 0;
+        if (!seed)
+            seed = (uint32_t)time(NULL);
+        play_index(next_song(position_song, list_count, RANDOM_TRACK, &seed));
+    } else
         play_index((position_song + delta + list_count) % list_count);
 }
 static void change_volume(int delta) {
     int v = READ_AUDIO(volume_step) + delta;
     SEND_AUDIO(volume_step, v < 0 ? 0 : v > VOL_MAX ? VOL_MAX : v);
+    mark_audio_settings();
     toast_ms = view == PLAYER ? 0 : 1100;
     update = 1;
 }
 static void music_poll(int elapsed) {
     static int old_state, old_sec;
     int st = audio_state(), sec = READ_AUDIO(clock_sec);
-    if (st == A_END && position_song + 1 < list_count) {
-        play_index(position_song + 1);
+    if (settings_due && (settings_due -= elapsed) <= 0) {
+        settings_due = 1;
+        save_audio_settings();
+    }
+    int playing = READ_AUDIO(playing_index);
+    if (playing >= 0 && playing < list_count && position_song != playing) {
+        position_song = playing;
+        update = 1;
+    }
+    if (st == A_REQUEUE) {
+        play_index(READ_AUDIO(redirect_index));
         st = audio_state();
     }
     if (st != old_state || (view == PLAYER && sec != old_sec))
@@ -162,12 +229,22 @@ static void music_poll(int elapsed) {
 }
 static void music_exit(void) {
     audio_stop();
+    save_audio_settings();
+    audio_stop(); /* Join before replacing the immutable queue snapshot. */
     free(playlist);
     free(tracks);
     tracks = playlist = NULL;
     ntracks = list_count = offset_song = position_song = toast_ms = 0;
 }
 static void song_tap(int x, int y) {
+    if (view == SOUND || view == FILTERS) {
+        sound_tap(x, y);
+        return;
+    }
+    if (scrub_begin(x, y)) {
+        scrub_end(x, 1);
+        return;
+    }
     update = 1;
     if (y < 70) {
         if (y < 17 || x < 75 || x > 285)
@@ -196,7 +273,7 @@ static void song_tap(int x, int y) {
         }
         return;
     }
-    if (y >= 157 && y <= 218 && x > 33 && x < 327) {
+    if (y >= 163 && y <= 218 && x > 33 && x < 327) {
         if (x < 128)
             shift_song(-1);
         else if (x > 232)
@@ -205,12 +282,14 @@ static void song_tap(int x, int y) {
             audio_toggle();
         else
             play_index(position_song);
-    } else if (y >= 227 && y <= 279) {
+    } else if (y >= 220 && y <= 273) {
         if (x >= 42 && x <= 119)
             change_volume(-1);
         if (x >= 241 && x <= 318)
             change_volume(1);
-    } else if (y >= 286 && y <= 336 && x >= 111 && x <= 249) {
+    } else if (y >= 276 && y <= 334 && x >= 182 && x <= 284) {
+        view = SOUND;
+    } else if (y >= 276 && y <= 334 && x >= 76 && x <= 179) {
         audio_stop();
         toast_ms = 0;
     }
@@ -277,6 +356,10 @@ static void paint_songs(void) {
 }
 static const char *play_status(int state) {
     switch (state) {
+    case A_SEEK:
+        return UI("正在定位", "Seeking");
+    case A_CONFIG:
+        return UI("请恢复 DAC 默认设置", "Reset DAC defaults");
     case A_PLAY:
         return UI("播放中", "Playing");
     case A_OPEN:
@@ -297,42 +380,7 @@ static const char *play_status(int state) {
         return UI("已停止", "Stopped");
     }
 }
-static void paint_player(void) {
-    char s[96], name[256];
-    music_header(UI("选歌", "Files"));
-    int state = audio_state(), sec = READ_AUDIO(clock_sec), rate = READ_AUDIO(sample_rate),
-        vol = READ_AUDIO(volume_step);
-    strcpy(name, playlist[position_song].name);
-    char *ext = strrchr(name, '.');
-    if (ext)
-        *ext++ = 0;
-    middle(name, 88, 21, 256, t.fg);
-    if (rate)
-        snprintf(s, sizeof s, "%s  /  %d Hz   ·   %02d:%02d", ext ? ext : "", rate, sec / 60,
-                 sec % 60);
-    else
-        snprintf(s, sizeof s, "%s   ·   %d / %d", ext ? ext : "", position_song + 1, list_count);
-    middle(s, 115, 15, 274, t.muted);
-    middle(play_status(state), 140, 16, 286, t.accent);
-    int show_pause = audio_live(state) && !READ_AUDIO(pause_track);
-    box(40, 165, 82, 46, 23, t.tile);
-    box(130, 161, 100, 54, 27, t.accent);
-    box(238, 165, 82, 46, 23, t.tile);
-    label(UI("上一首", "Prev"), 81, 188, 17, 72, 1, t.accent);
-    label(show_pause ? UI("暂停", "Pause") : UI("播放", "Play"), 180, 188, 19, 90, 1, t.bg);
-    label(UI("下一首", "Next"), 279, 188, 17, 72, 1, t.accent);
-    box(54, 230, 57, 44, 22, t.tile);
-    box(249, 230, 57, 44, 22, t.tile);
-    label("−", 82, 252, 25, 48, 1, t.accent);
-    label("+", 277, 252, 25, 48, 1, t.accent);
-    snprintf(s, sizeof s, UI("音量  %d / %d", "Vol  %d / %d"), vol, VOL_MAX);
-    middle(s, 242, 16, 126, t.fg);
-    box(122, 262, 116, 5, 2, t.rule);
-    if (vol)
-        box(122, 262, 116 * vol / VOL_MAX, 5, 2, t.accent);
-    box(123, 289, 114, 41, 20, t.tile);
-    middle(UI("停止", "Stop"), 309, 17, 99, audio_live(state) ? t.accent : t.muted);
-}
+#include "player_ui.h"
 static void paint_volume(void) {
     if (toast_ms <= 0 || view == PLAYER)
         return;

@@ -40,6 +40,8 @@ static void wake_screen(void) {
 static void sleep_screen(void) {
     if (asleep)
         return;
+    scrub_end(0, 0);
+    save_audio_settings();
     persist();
     activity(); /* Back off on failure instead of retrying every frame. */
     unsigned n = 0;
@@ -70,12 +72,23 @@ static void handle_key(disc_hw_key key, int value) {
     if (value != 1 && value != 2)
         return;
     int listening = audio_live(audio_state());
+    if (value == 2 && (listening || (!asleep && view == PLAYER)) &&
+        (key == DISC_HW_KEY_VOLUME_UP || key == DISC_HW_KEY_VOLUME_DOWN)) {
+        if (!asleep)
+            activity();
+        change_volume(key == DISC_HW_KEY_VOLUME_UP ? 1 : -1);
+        return;
+    }
     if (listening && key != DISC_HW_KEY_POWER) {
         if (value == 1) {
-            if (key == DISC_HW_KEY_VOLUME_UP) change_volume(1);
-            if (key == DISC_HW_KEY_VOLUME_DOWN) change_volume(-1);
-            if (key == DISC_HW_KEY_PLAY) audio_toggle();
-            if (!asleep) activity();
+            if (key == DISC_HW_KEY_VOLUME_UP)
+                change_volume(1);
+            if (key == DISC_HW_KEY_VOLUME_DOWN)
+                change_volume(-1);
+            if (key == DISC_HW_KEY_PLAY)
+                audio_toggle();
+            if (!asleep)
+                activity();
             update = 1;
         }
         return;

@@ -54,12 +54,23 @@ static void touch_event(lv_event_t *ev) {
     if (code == LV_EVENT_PRESSED) {
         start = pt;
         touch_down = 1;
+        scrub_begin(pt.x, pt.y);
     }
-    if (code == LV_EVENT_PRESS_LOST)
+    if (code == LV_EVENT_PRESSING && touch_down && scrub_x >= 0 && scrub_x != pt.x) {
+        scrub_x = pt.x < 0 ? 0 : pt.x;
+        update = 1;
+    }
+    if (code == LV_EVENT_PRESS_LOST) {
+        scrub_end(0, 0);
         touch_down = 0;
+    }
     if (code == LV_EVENT_RELEASED && touch_down) {
         touch_down = 0;
         activity();
+        if (scrub_x >= 0) {
+            scrub_end(pt.x, 1);
+            return;
+        }
         int dx = pt.x - start.x, dy = pt.y - start.y;
         if (abs(dx) > 44 && abs(dx) > abs(dy))
             turn(dx < 0 ? 1 : -1);
@@ -88,7 +99,7 @@ static int keys(int fd) {
 }
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "--help")) {
-        puts("Inkdisc 1.3 | TXT + music | /tmp/sdcard/Books and Music");
+        puts("Inkdisc 1.4.1 | TXT + music | /tmp/sdcard/Books and Music");
         return 0;
     }
     char path[CAP], home[CAP];

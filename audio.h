@@ -1,8 +1,8 @@
-/* The UI owns the playlist. Only the audio worker touches the decoder, PCM and DAC. */
+/* All decoder calls run in one producer. The PCM consumer owns the DAC.
+ * The UI stops and joins both workers before replacing the playlist. */
 #ifndef INK_AUDIO_H
 #define INK_AUDIO_H
-enum AudioState { A_IDLE, A_OPEN, A_PLAY, A_PAUSE, A_END, A_CODEC, A_FILE, A_OUTPUT, A_THREAD };
-static int transport, cancel_track, pause_track, clock_sec, sample_rate, volume_step = 6;
+#include <time.h>
 #ifdef _WIN32
 #define READ_AUDIO(x) (x)
 #define SEND_AUDIO(x, v) ((x) = (v))
@@ -19,70 +19,8 @@ static int transport, cancel_track, pause_track, clock_sec, sample_rate, volume_
 #define SEND_AUDIO(x, v) __atomic_store_n(&(x), (v), __ATOMIC_RELEASE)
 #endif
 
-/* One step at a time. Volume always starts low on launch. */
-#define VOL_MAX 24
-static unsigned attenuation(int step) {
-    return step <= 0 ? 255u : (unsigned)(128 - 4 * (step > VOL_MAX ? VOL_MAX : step));
-}
-static int audio_live(int state) { return state == A_OPEN || state == A_PLAY || state == A_PAUSE; }
-static int audio_state(void) { return READ_AUDIO(transport); }
-static void audio_toggle(void) {
-    if (audio_live(audio_state()))
-        SEND_AUDIO(pause_track, !READ_AUDIO(pause_track));
-}
-
-/* Never interpret a partial stereo frame as a new block. Zero on the first
-   blocking tinyalsa 1.1.1 write means that the whole block was accepted. */
-#define BLOCK 512
-typedef int (*ReadBlock)(int, char *, int);
-static int send_block(void *sink, const int32_t *samples, unsigned frames);
-static int drain_song(void *sink);
-static int set_level(void *dac, int step);
-static void retry_later(void);
-static int stream_song(ReadBlock read_block, int handle, void *sink, void *dac, int rate) {
-    int32_t samples[BLOCK * 2];
-    int retries = 0, level = -1, frames = 0, played = 0;
-    while (!READ_AUDIO(cancel_track)) {
-        int step = READ_AUDIO(volume_step);
-        if (step != level) {
-            if (set_level(dac, step))
-                return A_OUTPUT;
-            level = step;
-        }
-        if (READ_AUDIO(pause_track)) {
-            /* Feed silence to avoid an underrun without moving the decoder. */
-            SEND_AUDIO(transport, A_PAUSE);
-            memset(samples, 0, sizeof samples);
-            if (send_block(sink, samples, BLOCK))
-                return A_OUTPUT;
-            continue;
-        }
-        int n = read_block(handle, (char *)samples, (int)sizeof samples);
-        if (n == 0 && ++retries <= 20) {
-            retry_later();
-            continue;
-        }
-        if (n == -1 && played)
-            return drain_song(sink) ? A_OUTPUT : A_END;
-        if (n <= 0 || n > (int)sizeof samples || n % 8)
-            return A_FILE;
-        if (READ_AUDIO(cancel_track))
-            break;
-        retries = 0;
-        if (!step)
-            memset(samples, 0, (size_t)n);
-        if (send_block(sink, samples, (unsigned)n / 8))
-            return A_OUTPUT;
-        played = 1;
-        SEND_AUDIO(transport, A_PLAY);
-        frames += n / 8;
-        if (frames >= rate) {
-            frames -= rate;
-            SEND_AUDIO(clock_sec, READ_AUDIO(clock_sec) + 1);
-        }
-    }
-    return A_IDLE;
-}
+#include "engine.h"
+#include "track_info.h"
 #ifndef _WIN32
 static int send_block(void *sink, const int32_t *samples, unsigned frames) {
     struct pcm *pcm = sink;
@@ -108,7 +46,7 @@ static int drain_song(void *sink) {
     } while (rc < 0 && errno == EINTR && !READ_AUDIO(cancel_track));
     return rc;
 }
-static void retry_later(void) { usleep(5000); }
+static void wait_audio(void) { usleep(1000); }
 typedef struct {
     __typeof__(wzInitAllFileHandle) *init;
     __typeof__(WzCloseAllFileHandle) *done;
@@ -143,58 +81,112 @@ static void discard_tags(struct MediaInfo *p) {
     free(p->cue_sheet);
     free(p);
 }
-static int run_codec(Codec *api, char *path) {
-    struct MediaInfo *tags = NULL;
-    int ok = api->info(path, &tags);
-    int rate = ok > 0 && tags ? tags->sampleRate : 0;
-    int channels = ok > 0 && tags ? tags->channels : 0;
-    discard_tags(tags);
-    if (rate < 8000 || rate > 768000 || (channels != 1 && channels != 2))
+
+static int close_device(Output *out, int drain) {
+    int rc = 0;
+    if (out->pcm) {
+        if (drain && !READ_AUDIO(cancel_track))
+            rc = drain_song(out->pcm);
+        pcm_stop(out->pcm);
+        pcm_close(out->pcm);
+    }
+    if (out->dac)
+        disc_hw_audio_close(out->dac);
+    memset(out, 0, sizeof *out);
+    return rc;
+}
+static int open_device(Output *out, int rate, int config) {
+    disc_hw_audio *dac = NULL;
+    if (disc_hw_audio_open(&dac, (unsigned)rate))
+        return A_OUTPUT;
+    out->dac = dac;
+    int filter = (config >> 2) - 1, dre = (config & 3) - 1;
+    /* Reconfigure only with PCM closed. Reapply attenuation after the filter. */
+    if (filter >= 0 && disc_hw_audio_set_filter(dac, (disc_hw_dac_filter)filter))
+        return A_CONFIG;
+    if (dre >= 0 && disc_hw_audio_set_dre(dac, dre))
+        return A_CONFIG;
+    if (set_level(dac, READ_AUDIO(volume_step)))
+        return A_OUTPUT;
+    struct pcm_config cfg = {.channels = 2,
+                             .rate = (unsigned)rate,
+                             .period_size = (unsigned)rate / 50,
+                             .period_count = 4,
+                             .format = PCM_FORMAT_S32_LE,
+                             .start_threshold = 1};
+    struct pcm *pcm = pcm_open(DISC_HW_PCM_CARD, DISC_HW_PCM_DEVICE, PCM_OUT, &cfg);
+    out->pcm = pcm;
+    return pcm && pcm_is_ready(pcm) ? 0 : A_OUTPUT;
+}
+static int decode_file(Codec *api, Pipeline *pipe, int index, int offset) {
+    char path[CAP];
+    struct stat st;
+    if (!join(path, album_dir, playlist[index].name) || lstat(path, &st) || !S_ISREG(st.st_mode))
         return A_FILE;
+    struct MediaInfo *info = NULL;
+    int ok = api->info(path, &info);
+    if (ok <= 0 || !info || info->sampleRate < 8000 || info->sampleRate > 768000 ||
+        (info->channels != 1 && info->channels != 2)) {
+        discard_tags(info);
+        return A_FILE;
+    }
+    SongInfo m = {index, info->sampleRate, info->bit_per_sample, 0, 0};
+    FILE *f = fopen(path, "rb");
+    complete_info(&m, st.st_size, info->duration, info->bitRate, f);
+    if (f)
+        fclose(f);
+    discard_tags(info);
     if (READ_AUDIO(cancel_track))
         return A_IDLE;
     int handle = api->open(path, NULL, NULL, 0);
     if (handle < 0)
         return A_FILE;
-    disc_hw_audio *dac = NULL;
-    struct pcm *pcm = NULL;
-    int result = A_OUTPUT;
-    if (!READ_AUDIO(cancel_track) && !disc_hw_audio_open(&dac, (unsigned)rate)) {
-        struct pcm_config cfg = {.channels = 2,
-                                 .rate = (unsigned)rate,
-                                 .period_size = (unsigned)rate / 50,
-                                 .period_count = 4,
-                                 .format = PCM_FORMAT_S32_LE,
-                                 .start_threshold = 1};
-        if (!set_level(dac, READ_AUDIO(volume_step))) {
-            pcm = pcm_open(DISC_HW_PCM_CARD, DISC_HW_PCM_DEVICE, PCM_OUT, &cfg);
-            if (pcm && pcm_is_ready(pcm)) {
-                SEND_AUDIO(sample_rate, rate);
-                result = stream_song(api->read, handle, pcm, dac, rate);
-                pcm_stop(pcm);
-            }
-            if (pcm)
-                pcm_close(pcm);
-        }
-        disc_hw_audio_close(dac);
-    }
+    int result = queue_track(pipe, api->read, handle, m, offset);
     api->close(handle);
     return result;
 }
-static pthread_t audio_thread;
-static int thread_exists;
-static char audio_path[CAP];
-static void *audio_worker(void *arg) {
+static void *decode_worker(void *arg) {
+    Pipeline *pipe = arg;
     Codec api;
     void *lib = dlopen("/usr/lib/libfiio_decoder.so", RTLD_NOW | RTLD_LOCAL);
-    int result = A_CODEC;
-    if (bind_codec(lib, &api)) {
+    if (!bind_codec(lib, &api)) {
+        end_marker(pipe, A_CODEC, 0, -1);
+    } else {
         api.init();
-        result = run_codec(&api, (char *)arg);
+        int index = pipe->initial, offset = pipe->skip;
+        while (!READ_AUDIO(cancel_track)) {
+            int result = decode_file(&api, pipe, index, offset);
+            if (READ_AUDIO(cancel_track))
+                break;
+            int mode = READ_AUDIO(play_mode);
+            int n = result == A_END ? next_song(index, list_count, mode, &pipe->seed) : -1;
+            end_marker(pipe, result, mode, n);
+            if (n < 0)
+                break;
+            index = n;
+            offset = 0;
+        }
         api.done();
     }
     if (lib)
         dlclose(lib);
+    return NULL;
+}
+static Pipeline pipeline;
+static pthread_t audio_thread;
+static int thread_exists;
+static void *audio_worker(void *arg) {
+    Pipeline *pipe = arg;
+    int result = A_THREAD;
+    pthread_t producer;
+    pipe->cells = calloc(CAPACITY, sizeof(Cell));
+    if (pipe->cells && !pthread_create(&producer, NULL, decode_worker, pipe)) {
+        result = consume_queue(pipe, list_count);
+        SEND_AUDIO(cancel_track, 1);
+        pthread_join(producer, NULL);
+    }
+    free(pipe->cells);
+    pipe->cells = NULL;
     SEND_AUDIO(transport, result);
     return NULL;
 }
@@ -211,27 +203,33 @@ static void audio_stop(void) {
     SEND_AUDIO(pause_track, 0);
     SEND_AUDIO(clock_sec, 0);
     SEND_AUDIO(sample_rate, 0);
+    SEND_AUDIO(duration_sec, 0);
+    SEND_AUDIO(track_bits, 0);
+    SEND_AUDIO(track_kbps, 0);
 }
-static void audio_start(const char *path) {
+static void audio_start(int index, int offset, int paused) {
     audio_stop();
     SEND_AUDIO(cancel_track, 0);
-    SEND_AUDIO(transport, A_OPEN);
+    SEND_AUDIO(playing_index, index);
+    SEND_AUDIO(clock_sec, offset);
+    SEND_AUDIO(pause_track, paused);
+    SEND_AUDIO(transport, offset ? A_SEEK : A_OPEN);
 #ifndef _WIN32
-    struct stat st;
-    if (strlen(path) >= sizeof audio_path || lstat(path, &st) || !S_ISREG(st.st_mode)) {
-        SEND_AUDIO(transport, A_FILE);
-        return;
-    }
-    strcpy(audio_path, path);
-    if (pthread_create(&audio_thread, NULL, audio_worker, audio_path)) {
+    memset(&pipeline, 0, sizeof pipeline);
+    pipeline.initial = index;
+    pipeline.skip = offset;
+    pipeline.seed = (uint32_t)time(NULL) ^ (uint32_t)clock() ^ (unsigned)index;
+    if (pthread_create(&audio_thread, NULL, audio_worker, &pipeline)) {
         SEND_AUDIO(transport, A_THREAD);
         return;
     }
     thread_exists = 1;
 #else
-    (void)path;
     sample_rate = 44100;
-    transport = A_PLAY;
+    track_bits = 16;
+    track_kbps = 854;
+    duration_sec = 258;
+    transport = paused ? A_PAUSE : A_PLAY;
 #endif
 }
 #endif
