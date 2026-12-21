@@ -35,9 +35,8 @@ static int send_block(void *sink, const int32_t *samples, unsigned frames) {
     }
     return 0;
 }
-static int set_level(void *dac, int step) {
-    unsigned a = attenuation(step);
-    return disc_hw_audio_set_attenuation(dac, a, a);
+static int set_level(void *dac, int code) {
+    return disc_hw_audio_set_attenuation(dac, (unsigned)code, (unsigned)code);
 }
 static int drain_song(void *sink) {
     int rc;
@@ -95,7 +94,8 @@ static int close_device(Output *out, int drain) {
     memset(out, 0, sizeof *out);
     return rc;
 }
-static int open_device(Output *out, int rate, int config) {
+#include "gain_check.h"
+static int configure_output(Output *out, int rate, int config) {
     disc_hw_audio *dac = NULL;
     if (disc_hw_audio_open(&dac, (unsigned)rate))
         return A_OUTPUT;
@@ -106,7 +106,7 @@ static int open_device(Output *out, int rate, int config) {
         return A_CONFIG;
     if (dre >= 0 && disc_hw_audio_set_dre(dac, dre))
         return A_CONFIG;
-    if (set_level(dac, READ_AUDIO(volume_step)))
+    if (set_level(dac, READ_AUDIO(output_code)))
         return A_OUTPUT;
     struct pcm_config cfg = {.channels = 2,
                              .rate = (unsigned)rate,
@@ -117,6 +117,12 @@ static int open_device(Output *out, int rate, int config) {
     struct pcm *pcm = pcm_open(DISC_HW_PCM_CARD, DISC_HW_PCM_DEVICE, PCM_OUT, &cfg);
     out->pcm = pcm;
     return pcm && pcm_is_ready(pcm) ? 0 : A_OUTPUT;
+}
+static int open_device(Output *out, int rate, int config) {
+    FILE *report = begin_observation(rate, config);
+    int status = configure_output(out, rate, config);
+    finish_observation(report, status);
+    return status;
 }
 static int decode_file(Codec *api, Pipeline *pipe, int index, int offset) {
     char path[CAP];

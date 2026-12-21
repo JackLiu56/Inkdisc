@@ -76,6 +76,9 @@ static void handle_key(disc_hw_key key, int value) {
         (key == DISC_HW_KEY_VOLUME_UP || key == DISC_HW_KEY_VOLUME_DOWN)) {
         if (!asleep)
             activity();
+        /* Above the previous ceiling require individual presses, including in sleep. */
+        if (key == DISC_HW_KEY_VOLUME_UP && READ_AUDIO(volume_step) >= OLD_CEILING_STEP)
+            return;
         change_volume(key == DISC_HW_KEY_VOLUME_UP ? 1 : -1);
         return;
     }

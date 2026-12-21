@@ -1,6 +1,6 @@
-Inkdisc 1.4.1 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.4.3 | Offline TXT reader for SNOWSKY DISC
 
-Upgrade from 1.0 through 1.4
+Upgrade from 1.0 through 1.4.2
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
 
 First installation
@@ -12,10 +12,10 @@ Reading
 Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. Key shortcuts for reading apply when playback is stopped.
 
 Music
-Tap Music in the library or reading menu and select a local MP3, FLAC or WAV. Return using Library or Menu. While playing or paused, use touch to read, Play to pause or resume, and the volume keys to adjust volume. These keys work with the display off. Start quietly. Volume starts at 48/120 and restores quieter levels. Zero mutes. Stop releases the wired output. Requires the newer FiiO decoder in the firmware.
+Tap Music in the library or reading menu and select a local MP3, FLAC or WAV. Return using Library or Menu. While playing or paused, use touch to read, Play to pause or resume, and the volume keys to adjust volume. These keys work with the display off. Start quietly. Launch volume is capped at 32/120 or lower. Check the jack setting and start quietly. Stop releases the wired output. Requires the newer FiiO decoder in the firmware.
 
 Sound
-Use Sound to set order, DRE and the DAC filter. Tap or drag the timeline to seek. Equal-rate tracks share a continuous output stream on automatic changes. MP3 padding, rate switches and storage delays can cause gaps. See the user guide for hardware limitations.
+Open Sound > Gain to select Low or High and the 3.5 or 4.4 mm profile manually. Switching can lower the volume number to prevent a sudden increase. Inkdisc remembers its own profile. Sound also controls order, DRE and the DAC filter. Tap or drag the timeline to seek. Equal-rate tracks share a continuous output stream on automatic changes. MP3 padding, rate switches and storage delays can cause gaps. See the user guide for hardware limitations.
 
 Screen off
 Open Screen off in the library or Screen in the reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.

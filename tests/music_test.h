@@ -39,6 +39,8 @@ static int send_block(void *sink, const int32_t *pcm, unsigned frames) {
         }
     if (failure == 2 && writes == 1)
         dac_choice = 6;
+    if (failure == 3 && writes == 1)
+        publish_volume(120);
     return failure == 1;
 }
 static void wait_audio(void) { assert(read_mode == 1); }
@@ -70,7 +72,7 @@ static void mock_reset(void) {
     mock_pipeline.cells = cells;
     reads = writes = opens = closes = drains = level_seen = config_seen = 0;
     failure = read_mode = cancel_track = clock_sec = play_mode = dac_choice = pause_track = 0;
-    volume_step = START_LIMIT;
+    publish_volume(START_LIMIT);
     expected = 1;
 }
 static int mock_enqueue(int index, int rate, int offset, int next) {
@@ -82,9 +84,52 @@ static int mock_enqueue(int index, int rate, int offset, int next) {
     return rc;
 }
 static void check_audio(void) {
-    assert(attenuation(0) == 255 && attenuation(48) == 104 && attenuation(120) == 32);
-    for (int i = 2; i <= VOL_MAX; i++)
-        assert(attenuation(i - 1) - attenuation(i) == 1);
+    const int at[] = {1, 2, 3, 4, 10, 11, 22, 23, 36, 37, 39, 40, 41, 48, 88, 104, 119, 120};
+    const int po[] = {218,210,202,196,160,156,112,110,84,83,81,80,79,72,32,16,1,0};
+    const int bal[] = {222,214,206,200,164,160,116,114,88,86,82,80,79,72,32,16,1,0};
+    for (int p = 0; p < 4; ++p) {
+        high_gain = p & 1;
+        balanced = p >> 1;
+        assert(attenuation(-1) == 255 && attenuation(0) == 255);
+        for (unsigned i = 0; i < sizeof at / sizeof *at; i++)
+            assert(attenuation(at[i]) == (balanced ? bal[i] : po[i]) + (high_gain ? 0 : 12));
+        for (int v = 0; v <= 120; ++v) {
+            assert(v == 0 || attenuation(v) < attenuation(v - 1));
+            if (v) assert(curve_code(v, 0, balanced) == curve_code(v, 1, balanced) + 12);
+            for (int to = 0; to < 4; ++to) {
+                high_gain = p & 1;
+                balanced = p >> 1;
+                publish_volume(v);
+                int before = output_code;
+                select_profile(to & 1, to >> 1);
+                assert(output_code >= before && volume_step <= v && output_code == attenuation(volume_step));
+                assert(volume_step == v || attenuation(volume_step + 1) < before);
+            }
+            high_gain = p & 1;
+            balanced = p >> 1;
+        }
+    }
+    high_gain = balanced = 0;
+    publish_volume(START_LIMIT);
+    puts("PASS: four curves, mute, 120 steps, all profile changes and rounding");
+    mock_reset();
+    Cell *cells = mock_pipeline.cells;
+    for (int i = 0; i < 4; i++) {
+        cells[i].frames = 512;
+        cells[i].info.rate = 44100;
+        cells[i].ending = 0;
+    }
+    mock_pipeline.head = 4;
+    assert(prime_stream(&mock_pipeline, 0, 44100));
+    mock_pipeline.head = 2;
+    cells[1].ending = A_END;
+    assert(prime_stream(&mock_pipeline, 0, 44100));
+    mock_pipeline.head = 1;
+    read_mode = 1;
+    assert(prime_stream(&mock_pipeline, 0, 44100));
+    cancel_track = 1;
+    assert(!prime_stream(&mock_pipeline, 0, 44100));
+    puts("PASS: startup queue threshold, short clip, timeout and cancellation");
     assert(song_file("a.FLAC") && song_file("1.mp3") && song_file("a.WaV"));
     assert(!song_file("x.wav.txt") && !song_file("folder"));
     for (int mixed = 0; mixed < 2; mixed++) {
@@ -104,13 +149,20 @@ static void check_audio(void) {
     mock_enqueue(0, 44100, 0, -1);
     assert(consume_queue(&mock_pipeline, 1) == A_END && writes == 3 && expected == 832);
     mock_reset();
-    volume_step = 0;
+    publish_volume(0);
     mock_enqueue(0, 44100, 0, -1);
-    assert(consume_queue(&mock_pipeline, 1) == A_END && level_seen == 0 && expected == 832);
+    assert(consume_queue(&mock_pipeline, 1) == A_END && level_seen == 255 && expected == 832);
     mock_reset();
     failure = 1;
     mock_enqueue(0, 44100, 0, -1);
     assert(consume_queue(&mock_pipeline, 1) == A_OUTPUT && !drains && closes == 1);
+    mock_reset();
+    failure = 3;
+    high_gain = 1;
+    mock_enqueue(0, 44100, 0, -1);
+    assert(consume_queue(&mock_pipeline, 1) == A_END && level_seen == 0 && expected == 832);
+    assert(opens == 1 && drains == 1 && closes == 1);
+    high_gain = 0;
     mock_reset();
     failure = 2;
     mock_enqueue(0, 44100, 0, -1);
@@ -163,6 +215,37 @@ static void check_audio(void) {
          "and metadata");
 }
 
+static void check_migration(void) {
+    char saved[CAP];
+    strcpy(saved, store);
+    strcpy(store, "test-migration");
+    assert(!_mkdir(store));
+    for (int v = 0; v <= 120; ++v) {
+        assert(write_setting("sound_v1", (unsigned)v, 106));
+        load_audio_settings();
+        int legacy = !v ? 255 : v <= 88 ? 152 - v : 2 * (120 - v);
+        assert(!high_gain && !balanced && play_mode == 2 && dac_choice == 26);
+        assert(volume_step <= v && output_code >= legacy && output_code >= 104);
+    }
+    for (int p = 0; p < 4; ++p) {
+        high_gain = p & 1;
+        balanced = p >> 1;
+        publish_volume(120);
+        mark_audio_settings();
+        save_audio_settings();
+        load_audio_settings();
+        assert(high_gain == (p & 1) && balanced == (p >> 1));
+        assert(output_code >= 104 && volume_step <= START_LIMIT);
+    }
+    assert(write_setting("sound_v2", 120, 512));
+    load_audio_settings();
+    assert(volume_step == START_LIMIT && !high_gain && !balanced && !dac_choice && !play_mode);
+    assert(!remove("test-migration/sound_v1"));
+    assert(!remove("test-migration/sound_v2"));
+    assert(!_rmdir(store));
+    strcpy(store, saved);
+    puts("PASS: legacy migration, all launch ceilings and invalid profile fallback");
+}
 static void check_music(void) {
     assert(view == TEXT && current == 1 && !english);
     tap(180, 180);
@@ -191,18 +274,42 @@ static void check_music(void) {
     assert(clock_sec == 129);
     tap(230, 301);
     assert(view == SOUND);
+    publish_volume(70);
+    tap(170, 222);
+    assert(view == GAIN);
+    render("gain-zh.raw");
+    tap(247, 106);
+    assert(high_gain && volume_step == 58 && output_code == 62);
+    tap(247, 195);
+    assert(balanced && volume_step == 58);
+    english = 1;
+    theme = 1;
+    render("gain-en.raw");
+    tap(180, 304);
+    assert(view == SOUND);
+    render("sound-en.raw");
+    save_audio_settings();
+    high_gain = balanced = 0;
+    load_audio_settings();
+    assert(high_gain && balanced && volume_step == 28 && output_code == 104);
+    tap(170, 222);
+    tap(113, 106);
+    tap(113, 195);
+    assert(!balanced && !high_gain && output_code >= 116);
+    tap(180, 304);
+    english = theme = 0;
     tap(170, 97);
     assert(play_mode == REPEAT_ONE);
     tap(170, 97);
     assert(play_mode == REPEAT_LIST);
-    tap(172, 150);
+    tap(172, 128);
     assert(dac_choice == 1);
-    tap(172, 204);
+    tap(172, 175);
     assert(view == FILTERS);
     tap(250, 103);
     assert(view == SOUND && dac_choice == 9);
     render("sound.raw");
-    tap(170, 204);
+    tap(170, 175);
     english = 1;
     theme = 1;
     render("filter-en.raw");
@@ -227,7 +334,7 @@ static void check_music(void) {
             tap(110 + 140 * (i % 2), 103 + 56 * (i / 2));
             assert(view == SOUND && dac_choice == (i + 1) * 4 + 1);
             assert(!strcmp(filter_name((dac_choice >> 2) - 1), name));
-            tap(170, 204);
+            tap(170, 175);
         }
     }
     puts("PASS: 12 exact filter labels, text widths, SDK slot order, DRE preservation");
@@ -236,20 +343,20 @@ static void check_music(void) {
     render("filter-zh.raw");
     tap(180, 306);
     render("sound-zh.raw");
-    tap(170, 204);
+    tap(170, 175);
     english = 1;
     theme = 1;
     render("filter-en.raw");
     tap(180, 306);
     assert(view == SOUND);
-    tap(170, 150);
+    tap(170, 128);
     assert(dac_choice == 26);
-    volume_step = 115;
+    publish_volume(115);
     mark_audio_settings();
     music_poll(900);
     load_audio_settings();
-    assert(volume_step == 48 && play_mode == REPEAT_LIST && dac_choice == 26);
-    volume_step = 17;
+    assert(volume_step == START_LIMIT && play_mode == REPEAT_LIST && dac_choice == 26);
+    publish_volume(17);
     mark_audio_settings();
     save_audio_settings();
     load_audio_settings();
@@ -260,7 +367,7 @@ static void check_music(void) {
     assert(play_mode == RANDOM_TRACK);
     tap(170, 96);
     assert(play_mode == IN_ORDER);
-    volume_step = 48;
+    publish_volume(48);
     mark_audio_settings();
     save_audio_settings();
     tap(180, 305);
@@ -324,10 +431,27 @@ static void check_music(void) {
     for (int i = 0; i < 130; i++)
         tap(277, 252);
     assert(volume_step == VOL_MAX);
+    render("full-level.raw");
+    publish_volume(103);
+    handle_key(DISC_HW_KEY_VOLUME_UP, 2);
+    assert(volume_step == 104);
+    handle_key(DISC_HW_KEY_VOLUME_UP, 2);
+    assert(volume_step == 104);
+    handle_key(DISC_HW_KEY_VOLUME_UP, 1);
+    assert(volume_step == 105);
+    handle_key(DISC_HW_KEY_VOLUME_DOWN, 2);
+    assert(volume_step == 104);
+    publish_volume(120);
+    mark_audio_settings();
+    save_audio_settings();
+    load_audio_settings();
+    assert(volume_step == START_LIMIT);
+    publish_volume(120);
+    puts("PASS: 120 levels, High unity at 120, repeat guard at 104, startup ceiling 32");
     for (int i = 0; i < 130; i++)
         tap(82, 252);
     assert(volume_step == 0);
-    volume_step = 48;
+    publish_volume(48);
     play_index(list_count - 1);
     transport = A_END;
     music_poll(100);

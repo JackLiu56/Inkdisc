@@ -38,6 +38,22 @@ static void pill(int x, int y, int w, int h, const char *txt, int px, int active
 static void sound_tap(int x, int y) {
     int config = READ_AUDIO(dac_choice);
     update = 1;
+    if (view == GAIN) {
+        if (y >= 278 && y <= 333 && abs(x - 180) < 75) {
+            view = SOUND;
+            return;
+        }
+        if (abs(x - 113) > 60 && abs(x - 247) > 60)
+            return;
+        if (abs(y - 106) <= 25)
+            select_profile(x > 180, balanced);
+        else if (abs(y - 195) <= 25)
+            select_profile(high_gain, x > 180);
+        else
+            return;
+        mark_audio_settings();
+        return;
+    }
     if (view == FILTERS) {
         if (y > 267 && y < 337 && abs(x - 180) < 88) {
             view = SOUND;
@@ -56,15 +72,18 @@ static void sound_tap(int x, int y) {
     }
     if (abs(x - 180) > 146)
         return;
-    if (y >= 69 && y <= 121) {
+    if (y >= 60 && y <= 102) {
         SEND_AUDIO(play_mode, (READ_AUDIO(play_mode) + 1) % 4);
-    } else if (y >= 126 && y <= 175) {
+    } else if (y >= 107 && y <= 149) {
         int val = config & 3;
         SEND_AUDIO(dac_choice, (config & ~3) | ((val + 1) % 3));
-    } else if (y >= 179 && y <= 229) {
+    } else if (y >= 154 && y <= 196) {
         view = FILTERS;
         return;
-    } else if (y >= 233 && y < 277 && abs(x - 180) < 114) {
+    } else if (y >= 201 && y <= 243) {
+        view = GAIN;
+        return;
+    } else if (y >= 246 && y <= 278 && abs(x - 180) < 114) {
         SEND_AUDIO(dac_choice, 0);
     } else if (y >= 281 && y <= 343 && abs(x - 180) < 85) {
         view = PLAYER;
@@ -83,26 +102,42 @@ static void paint_sound(void) {
         pill(180, 304, 116, 39, UI("返回", "Back"), 17, 0);
         return;
     }
-    middle(UI("声音设置", "Sound"), 42, 21, 176, t.fg);
-    const char *left[] = {UI("播放模式", "Order"), "DRE", UI("滤波器", "Filter")};
+    char profile[64];
+    if (view == GAIN) {
+        middle(UI("数字增益", "Digital gain"), 48, 21, 194, t.fg);
+        pill(113, 106, 116, 46, UI("低增益", "Low"), 18, !high_gain);
+        pill(247, 106, 116, 46, UI("高增益", "High"), 18, high_gain);
+        middle(UI("耳机接口 · 手动选择", "Jack · manual"), 154, 16, 252, t.muted);
+        pill(113, 195, 116, 46, "3.5 mm", 18, !balanced);
+        pill(247, 195, 116, 46, "4.4 mm", 18, balanced);
+        snprintf(profile, sizeof profile, UI("音量  %d / 120", "Vol  %d / 120"), READ_AUDIO(volume_step));
+        middle(profile, 241, 16, 245, t.fg);
+        middle(UI("切换时自动限制音量", "Level protected on change"), 263, 14, 245, t.muted);
+        pill(180, 304, 116, 39, UI("返回", "Back"), 17, 0);
+        return;
+    }
+    snprintf(profile, sizeof profile, "%s · %s", high_gain ? UI("高", "High") : UI("低", "Low"),
+             balanced ? "4.4" : "3.5");
+    middle(UI("声音设置", "Sound"), 36, 21, 176, t.fg);
+    const char *left[] = {UI("播放模式", "Order"), "DRE", UI("滤波器", "Filter"), UI("增益", "Gain")};
     const char *right[] = {mode_name(READ_AUDIO(play_mode)),
                            d == 1   ? UI("关", "Off")
                            : d == 2 ? UI("开", "On")
                                     : UI("默认", "Default"),
-                           filter_name(f)};
-    for (int i = 0; i < 3; i++) {
-        int cy = 96 + i * 54;
-        box(52, cy - 23, 256, 46, 23, t.tile);
+                           filter_name(f), profile};
+    for (int i = 0; i < 4; i++) {
+        int cy = 81 + i * 47;
+        box(52, cy - 20, 256, 40, 20, t.tile);
         label(left[i], 71, cy, 17, 84, 0, t.fg);
         label(right[i], 219, cy, 16, 128, 1, t.accent);
         arrow(289, cy, 1, t.accent);
     }
-    middle(UI("恢复 DAC 默认设置", "Reset DAC defaults"), 253, 16, 209, t.accent);
+    middle(UI("恢复 DAC 默认设置", "Reset DAC defaults"), 260, 16, 209, t.accent);
     if (!audio_saved)
-        middle(UI("未保存", "Not saved"), 276, 14, 185, t.fg);
+        middle(UI("未保存", "Not saved"), 278, 14, 185, t.fg);
     else if (audio_state() == A_CONFIG)
-        middle(UI("设置失败", "DAC error"), 276, 14, 185, t.fg);
-    pill(180, 309, 123, 40, UI("返回", "Back"), 17, 0);
+        middle(UI("设置失败", "DAC error"), 278, 14, 185, t.fg);
+    pill(180, 310, 123, 39, UI("返回", "Back"), 17, 0);
 }
 static void paint_player(void) {
     char s[112], name[256], depth[26] = "", bitrate[26] = "";
@@ -154,10 +189,19 @@ static void paint_player(void) {
     pill(82, 246, 57, 43, "−", 25, 0);
     pill(278, 246, 57, 43, "+", 25, 0);
     snprintf(s, sizeof s, UI("音量 %d / %d", "Vol %d / %d"), vol, VOL_MAX);
-    middle(s, 238, 16, 134, t.fg);
-    box(120, 256, 120, 5, 2, t.rule);
+    int extended = vol > OLD_CEILING_STEP;
+    middle(s, 231, 16, 134, extended ? t.accent : t.fg);
+    int code = attenuation(vol);
+    const char *gain = high_gain ? UI("高", "High") : UI("低", "Low");
     if (vol)
-        box(120, 256, vol, 5, 2, t.accent);
+        snprintf(s, sizeof s, "%s  %s%d%s dB", gain, code ? "-" : "", code / 2, code & 1 ? ".5" : "");
+    else
+        snprintf(s, sizeof s, UI("%s  静音", "%s  Mute"), gain);
+    middle(s, 250, 14, 129, extended ? t.accent : t.muted);
+    int bar_y = 263;
+    box(120, bar_y, 120, 5, 2, t.rule);
+    if (vol)
+        box(120, bar_y, vol, 5, 2, t.accent);
     pill(131, 302, 88, 42, UI("停止", "Stop"), 17, 0);
     pill(229, 302, 88, 42, UI("设置", "Sound"), 17, 0);
 }

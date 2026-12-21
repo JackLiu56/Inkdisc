@@ -1,3 +1,26 @@
+# Inkdisc 1.4.3
+
+- Added Sound > Gain with Low and High digital gain and manual jack selection. The player shows gain and DAC attenuation in dB.
+- Added four 120-step curves. Profile changes can reduce the step to keep the digital level from rising. Launch level stays at or below -52 dB.
+- Added sound_v2 and conservative import from sound_v1. Playback order, DRE and filter selections carry over.
+- Added bounded startup prebuffering in the decoder queue. Automatic equal-rate transitions keep the existing output session.
+- Extended tests for volume curves, profile transitions, startup limits, settings migration, short songs, cancellation and unity output.
+
+# Inkdisc 1.4.2
+
+Volume zero mutes. Steps 1 through 88 retain the previous 0.5 dB spacing.
+Steps 89 through 120 use 1 dB spacing. Step 104 matches the former maximum
+of -16 dB. Step 120 now uses zero digital attenuation, 16 dB above the
+previous maximum. This controls DAC attenuation only. It leaves hardware
+gain selection to the firmware and driver. Start low with headphones off
+your ears. Use individual presses or taps above 104. Hardware auto-repeat
+stops increasing at 104. The launch ceiling remains 48.
+
+The optional gain-check.txt marker enables a local mixer report on the first
+audio open of each run. The installation package leaves diagnostics off.
+The filter names, DRE settings, progress files and startup volume cap are
+unchanged. Physical gain and output levels have not been verified on DISC.
+
 # Inkdisc 1.4.1
 
 The filter picker and the Sound screen now use the DISC menu labels.

@@ -22,7 +22,7 @@ all: $(B)/inkdisc
 
 $(B):
 	mkdir -p $@
-$(B)/reader.o: reader.c text.h paint.h disc.h screen.h audio.h music.h engine.h track_info.h player_ui.h Makefile | $(B)
+$(B)/reader.o: reader.c text.h paint.h disc.h screen.h audio.h music.h engine.h gain_check.h track_info.h player_ui.h Makefile | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@

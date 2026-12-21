@@ -1,0 +1,27 @@
+OPTIONAL MIXER CHECK FOR INKDISC 1.4.3
+
+Place this file next to apps/inkdisc/inkdisc on the TF card to enable a
+read-only inspection of the local ALSA mixer. Remove this file to disable
+it. The content is informational. The program checks only the file name.
+
+Keep the output jack, source file, sample rate, DRE, filter and listening
+volume identical. Use a low volume. This check does not require loud sound.
+
+1. Select Low gain in the original DISC menu. Start Inkdisc, play a short
+   local song, wait for playback and exit Inkdisc completely.
+2. Select High gain in the original menu. Launch Inkdisc again, play the
+   same song with the same settings, and exit.
+3. Copy the two new gain-NNN.txt files from apps/inkdisc. With no older
+   reports, gain-001.txt is the first run and gain-002.txt is the second.
+   Keep a note of the order. Remove gain-check.txt when done.
+
+Each launch records the first attempt to open audio. Reports use the first
+free slot from 001 to 008 and never replace earlier reports. A writable
+card and at least two free report slots are needed. No track names,
+personal identifiers or passwords are recorded.
+
+Compare the two before_dac sections and then the two after_pcm_open
+sections. Both observations occur inside Inkdisc after firmware handoff.
+The report lists the public mixer controls on card 0. A consistent
+difference can point to a possible gain control. Identical results cannot
+establish the physical gain or rule out a private driver control.

@@ -3,7 +3,8 @@
 #ifndef INK_ENGINE_H
 #define INK_ENGINE_H
 #define VOL_MAX 120
-#define START_LIMIT 48
+#define START_LIMIT 32
+#define OLD_CEILING_STEP 104
 #define BLOCK 512
 #define CAPACITY 256
 enum AudioState {
@@ -24,8 +25,45 @@ enum Order { IN_ORDER, REPEAT_ONE, REPEAT_LIST, RANDOM_TRACK };
 static int transport, cancel_track, pause_track, clock_sec, sample_rate, volume_step = START_LIMIT;
 static int duration_sec, track_bits, track_kbps, playing_index, play_mode, dac_choice,
     redirect_index;
-static unsigned attenuation(int step) {
-    return step <= 0 ? 255u : (unsigned)(152 - (step > VOL_MAX ? VOL_MAX : step));
+/* Only the UI edits the profile. Publish the final DAC code as a single
+ * atomic value so an output thread never sees half of a profile change. */
+static int high_gain, balanced, output_code = 104;
+static int curve_code(int step, int high, int bal) {
+    if (step <= 0)
+        return 255;
+    if (step > VOL_MAX)
+        step = VOL_MAX;
+    int code;
+    if (step <= 3)
+        code = 226 - 8 * step;
+    else if (step <= 10)
+        code = 220 - 6 * step;
+    else if (step <= 22)
+        code = 200 - 4 * step;
+    else if (step <= 36)
+        code = 156 - 2 * step;
+    else
+        code = 120 - step;
+    if (bal && step < 40)
+        code += step <= 36 ? 4 : 40 - step;
+    return code + (high ? 0 : 12);
+}
+static int attenuation(int step) { return curve_code(step, high_gain, balanced); }
+static void publish_volume(int step) {
+    step = step < 0 ? 0 : step > VOL_MAX ? VOL_MAX : step;
+    SEND_AUDIO(volume_step, step);
+    SEND_AUDIO(output_code, attenuation(step));
+}
+static int safe_step(int step, int minimum_attenuation) {
+    while (step > 0 && attenuation(step) < minimum_attenuation)
+        --step;
+    return step;
+}
+static void select_profile(int high, int bal) {
+    int old = READ_AUDIO(output_code);
+    high_gain = high;
+    balanced = bal;
+    publish_volume(safe_step(READ_AUDIO(volume_step), old));
 }
 static int audio_live(int state) {
     return state == A_OPEN || state == A_PLAY || state == A_PAUSE || state == A_SEEK;
@@ -68,7 +106,7 @@ typedef struct {
 typedef int (*ReadBlock)(int, char *, int);
 static int open_device(Output *out, int rate, int config);
 static int close_device(Output *out, int drain);
-static int set_level(void *dac, int step);
+static int set_level(void *dac, int code);
 static int send_block(void *pcm, const int32_t *data, unsigned frames);
 static void wait_audio(void);
 static int queue_next(int n) { return (n + 1) % CAPACITY; }
@@ -152,11 +190,33 @@ static int setup_output(Output *out, int rate) {
         out->config = config;
         out->level = -1;
     }
-    int level = READ_AUDIO(volume_step);
+    int level = READ_AUDIO(output_code);
     if (level != out->level) {
         if (set_level(out->dac, level))
             return A_OUTPUT;
         out->level = level;
+    }
+    return 0;
+}
+/* Prime only a fresh stream. The producer publishes whole cells and cannot
+ * recycle them until tail advances. Never wait for the next track or hold
+ * the output open for preroll at a normal gapless boundary. */
+static int prime_stream(Pipeline *pipe, int cursor, int rate) {
+    int frames = 0, waits = 0;
+    while (!READ_AUDIO(cancel_track)) {
+        int head = READ_AUDIO(pipe->head);
+        while (cursor != head) {
+            const Cell *c = &pipe->cells[cursor];
+            if (c->ending || c->info.rate != rate)
+                return 1;
+            frames += c->frames;
+            if (frames >= rate / 25)
+                return 1;
+            cursor = queue_next(cursor);
+        }
+        if (queue_next(head) == READ_AUDIO(pipe->tail) || ++waits > 40)
+            return 1;
+        wait_audio();
     }
     return 0;
 }
@@ -190,6 +250,8 @@ static int consume_queue(Pipeline *pipe, int count) {
             SEND_AUDIO(pipe->tail, queue_next(t0));
             continue;
         }
+        if (!out.pcm && !prime_stream(pipe, t0, c->info.rate))
+            break;
         int rc = setup_output(&out, c->info.rate);
         if (rc) {
             result = rc;
@@ -204,7 +266,7 @@ static int consume_queue(Pipeline *pipe, int count) {
         int pause = READ_AUDIO(pause_track);
         SEND_AUDIO(transport, pause ? A_PAUSE : A_PLAY);
         unsigned frames = pause ? BLOCK : (unsigned)c->frames;
-        if (send_block(out.pcm, pause || !out.level ? silence : c->data, frames)) {
+        if (send_block(out.pcm, pause || out.level == 255 ? silence : c->data, frames)) {
             result = A_OUTPUT;
             break;
         }

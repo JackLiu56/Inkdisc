@@ -11,15 +11,22 @@ static int toast_ms, scrub_x = -1, scrub_track = -1;
 static int audio_saved = 1, settings_due;
 static void load_audio_settings(void) {
     unsigned v, packed;
-    volume_step = START_LIMIT;
-    play_mode = 0;
-    dac_choice = 0;
-    if (read_setting("sound_v1", &v, &packed) && v <= VOL_MAX && packed < 128 &&
-        ((packed >> 2) & 3) != 3 && (packed >> 4) <= 6) {
-        volume_step = v > START_LIMIT ? START_LIMIT : (int)v;
+    play_mode = dac_choice = high_gain = balanced = 0;
+    int step = START_LIMIT, limit_code = 104;
+    int current = read_setting("sound_v2", &v, &packed);
+    if ((current || read_setting("sound_v1", &v, &packed)) && v <= VOL_MAX &&
+        packed < (current ? 512u : 128u) && ((packed >> 2) & 3) != 3 &&
+        ((packed >> 4) & 7) <= 6) {
         play_mode = (int)packed & 3;
-        dac_choice = (int)(packed >> 2);
+        dac_choice = (int)(packed >> 2) & 31;
+        high_gain = (packed >> 7) & 1;
+        balanced = (packed >> 8) & 1;
+        step = v > START_LIMIT ? START_LIMIT : (int)v;
+        /* A legacy step may have been much quieter. Never round up on upgrade. */
+        if (!current && v > 0 && v < 48)
+            limit_code = 152 - (int)v;
     }
+    publish_volume(safe_step(step, limit_code));
     audio_saved = 1;
     settings_due = 0;
 }
@@ -29,7 +36,8 @@ static void save_audio_settings(void) {
         return;
     int was = audio_saved;
     unsigned packed = (unsigned)(READ_AUDIO(dac_choice) * 4 + READ_AUDIO(play_mode));
-    audio_saved = write_setting("sound_v1", (unsigned)READ_AUDIO(volume_step), packed);
+    packed |= (unsigned)(high_gain << 7) | (unsigned)(balanced << 8);
+    audio_saved = write_setting("sound_v2", (unsigned)READ_AUDIO(volume_step), packed);
     if (was != audio_saved)
         update = 1;
     settings_due = 0;
@@ -199,7 +207,7 @@ static void shift_song(int delta) {
 }
 static void change_volume(int delta) {
     int v = READ_AUDIO(volume_step) + delta;
-    SEND_AUDIO(volume_step, v < 0 ? 0 : v > VOL_MAX ? VOL_MAX : v);
+    publish_volume(v);
     mark_audio_settings();
     toast_ms = view == PLAYER ? 0 : 1100;
     update = 1;
@@ -237,7 +245,7 @@ static void music_exit(void) {
     ntracks = list_count = offset_song = position_song = toast_ms = 0;
 }
 static void song_tap(int x, int y) {
-    if (view == SOUND || view == FILTERS) {
+    if (view == SOUND || view == FILTERS || view == GAIN) {
         sound_tap(x, y);
         return;
     }
@@ -385,7 +393,11 @@ static void paint_volume(void) {
     if (toast_ms <= 0 || view == PLAYER)
         return;
     char s[42];
-    snprintf(s, sizeof s, UI("音量  %d / %d", "Vol  %d / %d"), READ_AUDIO(volume_step), VOL_MAX);
+    int vol = READ_AUDIO(volume_step);
+    if (vol > OLD_CEILING_STEP)
+        snprintf(s, sizeof s, UI("高音量  %d / %d", "High  %d / %d"), vol, VOL_MAX);
+    else
+        snprintf(s, sizeof s, UI("音量  %d / %d", "Vol  %d / %d"), vol, VOL_MAX);
     box(95, 154, 170, 52, 26, t.accent);
     middle(s, 180, 19, 150, t.bg);
 }

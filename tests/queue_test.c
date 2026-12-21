@@ -44,7 +44,7 @@ static int close_device(Output *o, int drain) {
     return 0;
 }
 static int set_level(void *dac, int step) {
-    assert(dac && step == START_LIMIT);
+    assert(dac && step == curve_code(START_LIMIT, 0, 0));
     return 0;
 }
 static int send_block(void *sink, const int32_t *src, unsigned frames) {

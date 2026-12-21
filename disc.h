@@ -99,7 +99,7 @@ static int keys(int fd) {
 }
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "--help")) {
-        puts("Inkdisc 1.4.1 | TXT + music | /tmp/sdcard/Books and Music");
+        puts("Inkdisc 1.4.3 | TXT + music | /tmp/sdcard/Books and Music");
         return 0;
     }
     char path[CAP], home[CAP];

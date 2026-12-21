@@ -168,6 +168,7 @@ static void check_layout(const Byte *s, Pos n) {
 #include "music_test.h"
 int main(void) {
     check_audio();
+    check_migration();
     assert(font_open("C:/Windows/Fonts/msyh.ttc"));
     assert(start_reader("../assets"));
     assert(have_gbk);
