@@ -43,14 +43,9 @@ static void sound_tap(int x, int y) {
             view = SOUND;
             return;
         }
-        if (abs(x - 113) > 60 && abs(x - 247) > 60)
+        if (abs(y - 123) > 27 || (abs(x - 111) > 62 && abs(x - 249) > 62))
             return;
-        if (abs(y - 106) <= 25)
-            select_profile(x > 180, balanced);
-        else if (abs(y - 195) <= 25)
-            select_profile(high_gain, x > 180);
-        else
-            return;
+        select_gain(x > 180);
         mark_audio_settings();
         return;
     }
@@ -92,6 +87,13 @@ static void sound_tap(int x, int y) {
         return;
     mark_audio_settings();
 }
+static void format_level(char *s, size_t n, int vol) {
+    int code = attenuation(vol);
+    if (!vol)
+        snprintf(s, n, "%s", UI("静音", "Mute"));
+    else
+        snprintf(s, n, "%s%d%s dB", code ? "-" : "", code / 2, code & 1 ? ".5" : "");
+}
 static void paint_sound(void) {
     int cfg = READ_AUDIO(dac_choice), f = (cfg >> 2) - 1, d = cfg & 3;
     if (view == FILTERS) {
@@ -102,29 +104,29 @@ static void paint_sound(void) {
         pill(180, 304, 116, 39, UI("返回", "Back"), 17, 0);
         return;
     }
-    char profile[64];
     if (view == GAIN) {
-        middle(UI("数字增益", "Digital gain"), 48, 21, 194, t.fg);
-        pill(113, 106, 116, 46, UI("低增益", "Low"), 18, !high_gain);
-        pill(247, 106, 116, 46, UI("高增益", "High"), 18, high_gain);
-        middle(UI("耳机接口 · 手动选择", "Jack · manual"), 154, 16, 252, t.muted);
-        pill(113, 195, 116, 46, "3.5 mm", 18, !balanced);
-        pill(247, 195, 116, 46, "4.4 mm", 18, balanced);
-        snprintf(profile, sizeof profile, UI("音量  %d / 120", "Vol  %d / 120"), READ_AUDIO(volume_step));
-        middle(profile, 241, 16, 245, t.fg);
-        middle(UI("切换时自动限制音量", "Level protected on change"), 263, 14, 245, t.muted);
+        char line[48];
+        int vol = READ_AUDIO(volume_step);
+        middle(UI("数字增益", "Digital gain"), 54, 21, 194, t.fg);
+        pill(111, 123, 124, 54, UI("低增益", "Low"), 19, !high_gain);
+        pill(249, 123, 124, 54, UI("高增益", "High"), 19, high_gain);
+        format_level(line, sizeof line, vol);
+        middle(line, 197, 28, 245, t.fg);
+        snprintf(line, sizeof line, UI("音量  %d / %d", "Vol  %d / %d"), vol, VOL_MAX);
+        middle(line, 234, 16, 240, t.muted);
+        box(100, 254, 160, 5, 2, t.rule);
+        if (vol)
+            box(100, 254, (vol * 160 + 60) / VOL_MAX, 5, 2, t.accent);
         pill(180, 304, 116, 39, UI("返回", "Back"), 17, 0);
         return;
     }
-    snprintf(profile, sizeof profile, "%s · %s", high_gain ? UI("高", "High") : UI("低", "Low"),
-             balanced ? "4.4" : "3.5");
-    middle(UI("声音设置", "Sound"), 36, 21, 176, t.fg);
+    middle(UI("声音设置", "Sound"), 39, 21, 176, t.fg);
     const char *left[] = {UI("播放模式", "Order"), "DRE", UI("滤波器", "Filter"), UI("增益", "Gain")};
     const char *right[] = {mode_name(READ_AUDIO(play_mode)),
                            d == 1   ? UI("关", "Off")
                            : d == 2 ? UI("开", "On")
                                     : UI("默认", "Default"),
-                           filter_name(f), profile};
+                           filter_name(f), high_gain ? UI("高增益", "High") : UI("低增益", "Low")};
     for (int i = 0; i < 4; i++) {
         int cy = 81 + i * 47;
         box(52, cy - 20, 256, 40, 20, t.tile);
@@ -191,12 +193,9 @@ static void paint_player(void) {
     snprintf(s, sizeof s, UI("音量 %d / %d", "Vol %d / %d"), vol, VOL_MAX);
     int extended = vol > OLD_CEILING_STEP;
     middle(s, 231, 16, 134, extended ? t.accent : t.fg);
-    int code = attenuation(vol);
-    const char *gain = high_gain ? UI("高", "High") : UI("低", "Low");
-    if (vol)
-        snprintf(s, sizeof s, "%s  %s%d%s dB", gain, code ? "-" : "", code / 2, code & 1 ? ".5" : "");
-    else
-        snprintf(s, sizeof s, UI("%s  静音", "%s  Mute"), gain);
+    char level[32];
+    format_level(level, sizeof level, vol);
+    snprintf(s, sizeof s, "%s  %s", high_gain ? UI("高", "High") : UI("低", "Low"), level);
     middle(s, 250, 14, 129, extended ? t.accent : t.muted);
     int bar_y = 263;
     box(120, bar_y, 120, 5, 2, t.rule);

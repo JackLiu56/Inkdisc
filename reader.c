@@ -1,4 +1,4 @@
-/* Inkdisc 1.4.3 | TXT reader and music player for SNOWSKY DISC */
+/* Inkdisc 1.4.4 | TXT reader and music player for SNOWSKY DISC */
 #include "text.h"
 #include "paint.h"
 #include <errno.h>
@@ -529,6 +529,7 @@ static void tap(int x, int y) {
             toggle_menu();
     }
 }
+#include "battery.h"
 static void header(const char *left) {
     /* Both controls avoid the curved upper edge of the display. */
     box(89, 27, 86, 36, 18, t.tile);
@@ -590,7 +591,7 @@ static void paint_text(void) {
         middle(UI("轻触返回书架", "Tap to return to library"), 206, 16, 250, t.muted);
         return;
     }
-    middle(title, 29, 14, 135, t.muted);
+    middle(title, 35, 14, 135, t.muted);
     size_set(reading_size);
     Page p = layout(book, length, pages[current], reading_size);
     for (int i = 0; i < p.count; i++) {
@@ -682,6 +683,7 @@ static void paint(void) {
         middle(UI("轻触返回", "Tap to return"), 205, 17, 210, t.accent);
     }
     paint_volume();
+    paint_battery();
     update = 0;
 }
 static void tick(int elapsed) {

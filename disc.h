@@ -99,7 +99,7 @@ static int keys(int fd) {
 }
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "--help")) {
-        puts("Inkdisc 1.4.3 | TXT + music | /tmp/sdcard/Books and Music");
+        puts("Inkdisc 1.4.4 | TXT + music | /tmp/sdcard/Books and Music");
         return 0;
     }
     char path[CAP], home[CAP];
@@ -171,6 +171,7 @@ int main(int argc, char **argv) {
         lv_tick_inc(dt);
         int key_available = keys(key);
         music_poll(dt > 5000 ? 5000 : (int)dt);
+        poll_battery(now, asleep);
         if (!asleep) {
             int loading = locating;
             tick(dt > 5000 ? 5000 : (int)dt);

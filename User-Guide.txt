@@ -1,9 +1,9 @@
-INKDISC 1.4.3
+INKDISC 1.4.4
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
 
-After installing version 1.4.3, open Please-Hold.txt in the Books
+After installing version 1.4.4, open Please-Hold.txt in the Books
 folder at the root of your TF card.
 The English story works in either interface language.
 
@@ -50,28 +50,27 @@ overrides only. Default uses the SDK's session defaults. Changing DAC
 settings while playing can cause a brief interruption. If a setting fails,
 tap Reset DAC defaults, return to the player and tap Play.
 
-Open Sound > Gain to choose Low or High and select the jack manually.
-The 3.5 mm and 4.4 mm profiles adjust digital attenuation. They do not
-route audio, switch an analog amplifier or follow the system setting.
-The first launch defaults to Low and 3.5 mm. Start quietly with your
-headphones off your ears. Check the level before listening.
+Open Sound > Gain and choose Low or High. The volume number stays
+fixed in both directions. Switching to High immediately raises the
+digital level by 6 dB at steps 1 through 120. Lower the volume before
+switching. Step 0 stays muted. At 120, Low applies -6 dB and High
+applies 0 dB. These values describe digital attenuation.
 
-Volume zero mutes. At the same step from 1 to 120, High applies 6 dB
-less attenuation. At 120 the display reads -6 dB on Low and 0 dB on
-High. These figures describe DAC settings. Actual loudness depends on
-your headphones and output. The jack curves differ below step 40.
+Both headphone outputs use the former 3.5 mm curve. If you previously
+selected 4.4 mm, steps 1 through 39 can be up to 2 dB louder than in
+1.4.3. Steps 40 through 120 are unchanged. Plugging in headphones
+does not select a gain. Inkdisc remembers its own gain setting.
+Holding Volume + stops at 104. Use single presses above 104.
 
-When switching profiles, Inkdisc lowers the step if needed to avoid a
-louder digital setting. For example, Low 70 becomes High 58 at -31 dB.
-Switching back to Low keeps 58 and plays more quietly. At the very
-lowest steps, switching can mute output. Raise the volume one step at
-a time. Holding Volume + stops at 104. Use single presses above 104.
-
-Inkdisc stores the profile and volume in apps/inkdisc/data/sound_v2.
-On launch it recalls up to step 32 on Low, 26 on High with 3.5 mm or
-28 on High with 4.4 mm. This limits startup to -52 dB or quieter.
-Older settings are imported from sound_v1 without overwriting it.
-Volume numbers can differ substantially from earlier versions.
+Inkdisc saves volume and gain in apps/inkdisc/data/sound_v2.
+On launch the maximum recalled step is 32 on Low and 26 on High.
+This keeps startup at -52 dB or quieter. Settings from sound_v1 are
+imported without overwriting that file.
+The top of each screen shows battery percentage. A green lightning
+bolt indicates charging. The indicator turns red at 15% or below
+when discharging. If the gauge is unavailable the display reads --.
+The indicator refreshes every three seconds while awake and on wake.
+Inkdisc leaves charging management to the system.
 
 When total duration is known, tap or drag the bar below the track details.
 Release to seek to a whole second. Seeking keeps pause active if you were
@@ -127,7 +126,7 @@ The target model has a 360 x 360 round screen and two CS43131 DACs.
    and confirm installation.
 4. Return to the home screen and open 墨页. The card must stay inserted.
 
-Upgrading from 1.0 through 1.4.2
+Upgrading from 1.0 through 1.4.3
 Exit Inkdisc first. Copy the new files into apps/inkdisc, replacing
 matching files. Keep the existing data folder, any custom font.ttf and
 your Books folder. Open app.json again from the same path to refresh

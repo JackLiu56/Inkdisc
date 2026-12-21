@@ -39,6 +39,8 @@ static int send_block(void *sink, const int32_t *pcm, unsigned frames) {
         }
     if (failure == 2 && writes == 1)
         dac_choice = 6;
+    if (failure == 4 && writes == 1)
+        select_gain(1);
     if (failure == 3 && writes == 1)
         publish_volume(120);
     return failure == 1;
@@ -86,32 +88,27 @@ static int mock_enqueue(int index, int rate, int offset, int next) {
 static void check_audio(void) {
     const int at[] = {1, 2, 3, 4, 10, 11, 22, 23, 36, 37, 39, 40, 41, 48, 88, 104, 119, 120};
     const int po[] = {218,210,202,196,160,156,112,110,84,83,81,80,79,72,32,16,1,0};
-    const int bal[] = {222,214,206,200,164,160,116,114,88,86,82,80,79,72,32,16,1,0};
-    for (int p = 0; p < 4; ++p) {
-        high_gain = p & 1;
-        balanced = p >> 1;
+    for (int p = 0; p < 2; ++p) {
+        select_gain(p);
         assert(attenuation(-1) == 255 && attenuation(0) == 255);
-        for (unsigned i = 0; i < sizeof at / sizeof *at; i++)
-            assert(attenuation(at[i]) == (balanced ? bal[i] : po[i]) + (high_gain ? 0 : 12));
-        for (int v = 0; v <= 120; ++v) {
-            assert(v == 0 || attenuation(v) < attenuation(v - 1));
-            if (v) assert(curve_code(v, 0, balanced) == curve_code(v, 1, balanced) + 12);
-            for (int to = 0; to < 4; ++to) {
-                high_gain = p & 1;
-                balanced = p >> 1;
-                publish_volume(v);
-                int before = output_code;
-                select_profile(to & 1, to >> 1);
-                assert(output_code >= before && volume_step <= v && output_code == attenuation(volume_step));
-                assert(volume_step == v || attenuation(volume_step + 1) < before);
-            }
-            high_gain = p & 1;
-            balanced = p >> 1;
+        for (unsigned i = 0; i < sizeof at / sizeof *at; ++i)
+            assert(attenuation(at[i]) == po[i] + (p ? 0 : 12));
+        for (int v = 0; v <= VOL_MAX; ++v) {
+            assert(!v || attenuation(v) < attenuation(v - 1));
+            publish_volume(v);
+            int before = output_code;
+            select_gain(!p);
+            assert(volume_step == v && output_code == attenuation(v));
+            assert(output_code == before + (!v ? 0 : p ? 12 : -12));
+            select_gain(!p);
+            assert(volume_step == v && output_code == attenuation(v));
+            select_gain(p);
+            assert(volume_step == v && output_code == before);
         }
     }
-    high_gain = balanced = 0;
+    select_gain(0);
     publish_volume(START_LIMIT);
-    puts("PASS: four curves, mute, 120 steps, all profile changes and rounding");
+    puts("PASS: both gain directions retain steps 0-120, mute and 6 dB difference");
     mock_reset();
     Cell *cells = mock_pipeline.cells;
     for (int i = 0; i < 4; i++) {
@@ -156,6 +153,14 @@ static void check_audio(void) {
     failure = 1;
     mock_enqueue(0, 44100, 0, -1);
     assert(consume_queue(&mock_pipeline, 1) == A_OUTPUT && !drains && closes == 1);
+    mock_reset();
+    failure = 4;
+    publish_volume(70);
+    assert(output_code == 62);
+    mock_enqueue(0, 44100, 0, -1);
+    assert(consume_queue(&mock_pipeline, 1) == A_END && volume_step == 70 && level_seen == 50);
+    assert(expected == 832 && opens == 1 && closes == 1 && drains == 1);
+    select_gain(0);
     mock_reset();
     failure = 3;
     high_gain = 1;
@@ -224,22 +229,27 @@ static void check_migration(void) {
         assert(write_setting("sound_v1", (unsigned)v, 106));
         load_audio_settings();
         int legacy = !v ? 255 : v <= 88 ? 152 - v : 2 * (120 - v);
-        assert(!high_gain && !balanced && play_mode == 2 && dac_choice == 26);
+        assert(!high_gain && play_mode == 2 && dac_choice == 26);
         assert(volume_step <= v && output_code >= legacy && output_code >= 104);
     }
     for (int p = 0; p < 4; ++p) {
-        high_gain = p & 1;
-        balanced = p >> 1;
-        publish_volume(120);
+        /* Both legacy jack values must yield the same playback settings. */
+        unsigned old = 106u | (unsigned)(p << 7);
+        assert(write_setting("sound_v2", 120, old));
+        load_audio_settings();
+        assert(high_gain == (p & 1) && play_mode == 2 && dac_choice == 26);
+        assert(output_code == 104 && volume_step == (high_gain ? 26 : 32));
+        publish_volume(17);
         mark_audio_settings();
         save_audio_settings();
+        unsigned step, packed;
+        assert(read_setting("sound_v2", &step, &packed) && step == 17 && packed == (old & 255u));
         load_audio_settings();
-        assert(high_gain == (p & 1) && balanced == (p >> 1));
-        assert(output_code >= 104 && volume_step <= START_LIMIT);
+        assert(volume_step == 17 && high_gain == (p & 1));
     }
     assert(write_setting("sound_v2", 120, 512));
     load_audio_settings();
-    assert(volume_step == START_LIMIT && !high_gain && !balanced && !dac_choice && !play_mode);
+    assert(volume_step == START_LIMIT && !high_gain && !dac_choice && !play_mode);
     assert(!remove("test-migration/sound_v1"));
     assert(!remove("test-migration/sound_v2"));
     assert(!_rmdir(store));
@@ -278,10 +288,14 @@ static void check_music(void) {
     tap(170, 222);
     assert(view == GAIN);
     render("gain-zh.raw");
-    tap(247, 106);
-    assert(high_gain && volume_step == 58 && output_code == 62);
     tap(247, 195);
-    assert(balanced && volume_step == 58);
+    assert(!high_gain && volume_step == 70 && output_code == 62);
+    tap(249, 123);
+    assert(high_gain && volume_step == 70 && output_code == 50);
+    tap(111, 123);
+    assert(!high_gain && volume_step == 70 && output_code == 62);
+    tap(249, 123);
+    assert(high_gain && volume_step == 70 && output_code == 50);
     english = 1;
     theme = 1;
     render("gain-en.raw");
@@ -289,13 +303,14 @@ static void check_music(void) {
     assert(view == SOUND);
     render("sound-en.raw");
     save_audio_settings();
-    high_gain = balanced = 0;
+    select_gain(0);
     load_audio_settings();
-    assert(high_gain && balanced && volume_step == 28 && output_code == 104);
+    assert(high_gain && volume_step == 26 && output_code == 104);
     tap(170, 222);
-    tap(113, 106);
     tap(113, 195);
-    assert(!balanced && !high_gain && output_code >= 116);
+    assert(high_gain && volume_step == 26);
+    tap(111, 123);
+    assert(!high_gain && volume_step == 26 && output_code == 116);
     tap(180, 304);
     english = theme = 0;
     tap(170, 97);

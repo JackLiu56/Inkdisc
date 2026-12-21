@@ -1,4 +1,4 @@
-OPTIONAL MIXER CHECK FOR INKDISC 1.4.3
+OPTIONAL MIXER CHECK FOR INKDISC 1.4.4
 
 Place this file next to apps/inkdisc/inkdisc on the TF card to enable a
 read-only inspection of the local ALSA mixer. Remove this file to disable

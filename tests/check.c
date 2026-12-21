@@ -1,5 +1,6 @@
 /* Windows host test. Link FreeType, build with /utf-8, run in tests directory. */
 #include <assert.h>
+#define INK_GAUGE "test-gauge"
 #include "../reader.c"
 typedef enum {
     DISC_HW_KEY_POWER = 1,
@@ -166,12 +167,57 @@ static void check_layout(const Byte *s, Pos n) {
     }
 }
 #include "music_test.h"
+static void gauge_sample(const char *path, const char *text) {
+    FILE *f = fopen(path, "wb");
+    assert(f && fputs(text, f) >= 0);
+    assert(!fclose(f));
+}
+static void check_gauge(void) {
+    assert(!_mkdir(INK_GAUGE));
+    poll_battery(0, 0);
+    assert(battery_percent == -1 && !battery_charging);
+    render("battery-unavailable.raw");
+    gauge_sample(INK_GAUGE "/capacity", "100\n");
+    gauge_sample(INK_GAUGE "/current_now", "23400\n");
+    poll_battery(2999, 0);
+    assert(battery_percent == -1);
+    poll_battery(3000, 0);
+    assert(battery_percent == 100 && battery_charging);
+    render("battery-charging.raw");
+    update = 0;
+    poll_battery(6000, 0);
+    assert(!update);
+    gauge_sample(INK_GAUGE "/capacity", "15\n");
+    gauge_sample(INK_GAUGE "/current_now", "-10500\n");
+    poll_battery(6100, 1);
+    assert(battery_percent == 100 && !update);
+    poll_battery(6200, 0);
+    assert(battery_percent == 15 && !battery_charging && update);
+    render("battery-low.raw");
+    const char *bad[] = {"101", "-1", "42x", "", "bad"};
+    for (unsigned i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        gauge_sample(INK_GAUGE "/capacity", bad[i]);
+        poll_battery(10000 + i * 3000, 0);
+        assert(battery_percent == -1 && !battery_charging);
+    }
+    assert(!remove(INK_GAUGE "/current_now"));
+    gauge_sample(INK_GAUGE "/capacity", "0");
+    poll_battery(UINT32_MAX - 1000, 0);
+    assert(battery_percent == 0 && !battery_charging);
+    gauge_sample(INK_GAUGE "/capacity", "83\n");
+    poll_battery(1999, 0);
+    assert(battery_percent == 83 && !battery_charging);
+    assert(!remove(INK_GAUGE "/capacity"));
+    assert(!_rmdir(INK_GAUGE));
+    puts("PASS: battery validation, charging, timer wrap, sleep and immediate wake refresh");
+}
 int main(void) {
     check_audio();
     check_migration();
     assert(font_open("C:/Windows/Fonts/msyh.ttc"));
     assert(start_reader("../assets"));
     assert(have_gbk);
+    check_gauge();
     assert(!quit);
     scale = 1;
     theme = 0;

@@ -11,7 +11,7 @@ static int toast_ms, scrub_x = -1, scrub_track = -1;
 static int audio_saved = 1, settings_due;
 static void load_audio_settings(void) {
     unsigned v, packed;
-    play_mode = dac_choice = high_gain = balanced = 0;
+    play_mode = dac_choice = high_gain = 0;
     int step = START_LIMIT, limit_code = 104;
     int current = read_setting("sound_v2", &v, &packed);
     if ((current || read_setting("sound_v1", &v, &packed)) && v <= VOL_MAX &&
@@ -20,13 +20,13 @@ static void load_audio_settings(void) {
         play_mode = (int)packed & 3;
         dac_choice = (int)(packed >> 2) & 31;
         high_gain = (packed >> 7) & 1;
-        balanced = (packed >> 8) & 1;
+        /* Ignore the retired jack bit in 1.4.3 settings. */
         step = v > START_LIMIT ? START_LIMIT : (int)v;
         /* A legacy step may have been much quieter. Never round up on upgrade. */
         if (!current && v > 0 && v < 48)
             limit_code = 152 - (int)v;
     }
-    publish_volume(safe_step(step, limit_code));
+    publish_volume(startup_step(step, limit_code));
     audio_saved = 1;
     settings_due = 0;
 }
@@ -36,7 +36,7 @@ static void save_audio_settings(void) {
         return;
     int was = audio_saved;
     unsigned packed = (unsigned)(READ_AUDIO(dac_choice) * 4 + READ_AUDIO(play_mode));
-    packed |= (unsigned)(high_gain << 7) | (unsigned)(balanced << 8);
+    packed |= (unsigned)(high_gain << 7);
     audio_saved = write_setting("sound_v2", (unsigned)READ_AUDIO(volume_step), packed);
     if (was != audio_saved)
         update = 1;
@@ -209,7 +209,7 @@ static void change_volume(int delta) {
     int v = READ_AUDIO(volume_step) + delta;
     publish_volume(v);
     mark_audio_settings();
-    toast_ms = view == PLAYER ? 0 : 1100;
+    toast_ms = (view == PLAYER || view == GAIN) ? 0 : 1100;
     update = 1;
 }
 static void music_poll(int elapsed) {
@@ -390,7 +390,7 @@ static const char *play_status(int state) {
 }
 #include "player_ui.h"
 static void paint_volume(void) {
-    if (toast_ms <= 0 || view == PLAYER)
+    if (toast_ms <= 0 || view == PLAYER || view == GAIN)
         return;
     char s[42];
     int vol = READ_AUDIO(volume_step);

@@ -25,10 +25,9 @@ enum Order { IN_ORDER, REPEAT_ONE, REPEAT_LIST, RANDOM_TRACK };
 static int transport, cancel_track, pause_track, clock_sec, sample_rate, volume_step = START_LIMIT;
 static int duration_sec, track_bits, track_kbps, playing_index, play_mode, dac_choice,
     redirect_index;
-/* Only the UI edits the profile. Publish the final DAC code as a single
- * atomic value so an output thread never sees half of a profile change. */
-static int high_gain, balanced, output_code = 104;
-static int curve_code(int step, int high, int bal) {
+/* The UI publishes one DAC code to the audio worker for either wired output. */
+static int high_gain, output_code = 104;
+static int curve_code(int step, int high) {
     if (step <= 0)
         return 255;
     if (step > VOL_MAX)
@@ -44,26 +43,22 @@ static int curve_code(int step, int high, int bal) {
         code = 156 - 2 * step;
     else
         code = 120 - step;
-    if (bal && step < 40)
-        code += step <= 36 ? 4 : 40 - step;
     return code + (high ? 0 : 12);
 }
-static int attenuation(int step) { return curve_code(step, high_gain, balanced); }
+static int attenuation(int step) { return curve_code(step, high_gain); }
 static void publish_volume(int step) {
     step = step < 0 ? 0 : step > VOL_MAX ? VOL_MAX : step;
     SEND_AUDIO(volume_step, step);
     SEND_AUDIO(output_code, attenuation(step));
 }
-static int safe_step(int step, int minimum_attenuation) {
+static int startup_step(int step, int minimum_attenuation) {
     while (step > 0 && attenuation(step) < minimum_attenuation)
         --step;
     return step;
 }
-static void select_profile(int high, int bal) {
-    int old = READ_AUDIO(output_code);
-    high_gain = high;
-    balanced = bal;
-    publish_volume(safe_step(READ_AUDIO(volume_step), old));
+static void select_gain(int high) {
+    high_gain = !!high;
+    SEND_AUDIO(output_code, attenuation(READ_AUDIO(volume_step)));
 }
 static int audio_live(int state) {
     return state == A_OPEN || state == A_PLAY || state == A_PAUSE || state == A_SEEK;

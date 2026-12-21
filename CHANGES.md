@@ -1,3 +1,10 @@
+# Inkdisc 1.4.4
+
+- Removed the manual jack selector. Both outputs use the previous 3.5 mm curve. For users of the 4.4 mm setting, this can raise the digital level by up to 2 dB below step 40.
+- Low and High now keep the volume step fixed. Selecting High immediately adds 6 dB at any nonzero step. The launch limit and the key repeat limit remain active.
+- Added battery percentage and charging and low-battery indicators on all screens. Reads capacity and current_now from cw221X-bat every three seconds while awake.
+- Preserved 1.4.3 preferences while retiring the jack bit. No changes to PCM buffering, playback order, DRE or filters.
+
 # Inkdisc 1.4.3
 
 - Added Sound > Gain with Low and High digital gain and manual jack selection. The player shows gain and DAC attenuation in dB.
