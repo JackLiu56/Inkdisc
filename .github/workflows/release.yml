@@ -1,0 +1,96 @@
+name: Build and Release Inkdisc
+
+on:
+  push:
+    paths:
+      - 'VERSION'
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Inkdisc
+        uses: actions/checkout@v4
+
+      - name: Read version
+        run: |
+          VERSION=$(tr -d '\r\n' < VERSION)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            zip \
+            libmpc3 \
+            libmpfr6 \
+            libgmp10 \
+            zlib1g
+
+      - name: Install libisl19
+        run: |
+          curl -fL --retry 3 \
+            https://archive.debian.org/debian/pool/main/i/isl/libisl19_0.20-2_amd64.deb \
+            -o /tmp/libisl19.deb
+
+          sudo dpkg -i /tmp/libisl19.deb
+
+      - name: Download FiiO DISC SDK
+        run: |
+          git clone \
+            https://github.com/GoldMinerFangFish/snowsky_disc_third_party_application.git \
+            sdk
+
+          git -C sdk checkout 6289c1dde513f51773eb4c9e9f6382515e772755
+
+      - name: Build Inkdisc
+        run: |
+          make -C inkdisc \
+            SDK_ROOT="$GITHUB_WORKSPACE/sdk" \
+            -j2 package
+
+      - name: Verify executable
+        run: |
+          file inkdisc/build/tfcard/apps/inkdisc/inkdisc
+
+          test -s inkdisc/build/tfcard/apps/inkdisc/inkdisc
+          test -s inkdisc/build/tfcard/apps/inkdisc/app.json
+          test -s inkdisc/build/tfcard/apps/inkdisc/libdisc_hw.so.1
+
+      - name: Package TF installation
+        run: |
+          cd inkdisc/build/tfcard
+
+          zip -r \
+            "$GITHUB_WORKSPACE/Inkdisc-${VERSION}-TF.zip" \
+            .
+
+      - name: Package source code
+        run: |
+          git archive \
+            --format=zip \
+            --output="Inkdisc-${VERSION}-source.zip" \
+            HEAD inkdisc/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}"
+
+          gh release create "$TAG" \
+            "Inkdisc-${VERSION}-TF.zip" \
+            "Inkdisc-${VERSION}-source.zip" \
+            --target "$GITHUB_SHA" \
+            --title "Inkdisc ${VERSION} Build ${GITHUB_RUN_NUMBER}" \
+            --generate-notes
