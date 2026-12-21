@@ -1,4 +1,4 @@
-/* Inkdisc 1.2 | a small, offline TXT reader for SNOWSKY DISC */
+/* Inkdisc 1.3 | TXT reader and music player for SNOWSKY DISC */
 #include "text.h"
 #include "paint.h"
 #include <errno.h>
@@ -29,7 +29,7 @@ static Byte *book;
 static Pos length, *pages, used, room, current, target;
 static int locating, failed, dirty, delay_save, update = 1, quit, theme, scale = 1;
 static const int sizes[] = {16, 19, 22, 25, 28};
-enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT };
+enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER };
 static enum View return_view;
 static const unsigned delays[] = {30, 60, 120, 300, 600, 0};
 static unsigned timeout_sec = 120;
@@ -189,6 +189,7 @@ static int cmp_entry(const void *a, const void *b) {
     const Entry *u = (const Entry *)a, *v = (const Entry *)b;
     return u->folder != v->folder ? v->folder - u->folder : strcmp(u->name, v->name);
 }
+#include "music.h"
 static void shelf(void) {
     close_book();
     view = SHELF;
@@ -386,6 +387,7 @@ static void index_chunk(void) {
         update = 1;
 }
 static void turn(int dirn) {
+    if (view == SONGS) { song_page(dirn); return; }
     if (view == SHELF) {
         int f = first + dirn * SHOWN;
         if (f >= 0 && f < total) {
@@ -417,6 +419,12 @@ static void toggle_menu(void) {
     update = 1;
 }
 static void tap(int x, int y) {
+    if (view == PLAYER || view == SONGS) { song_tap(x, y); return; }
+    if ((view == SHELF && y >= 269 && y < 299 && x >= 126 && x <= 234) ||
+        (view == MENU && y >= 269 && y <= 324 && x >= 144 && x <= 219)) {
+        music_open();
+        return;
+    }
     if (view == TIMEOUT) {
         timeout_tap(x, y);
         return;
@@ -511,9 +519,9 @@ static void tap(int x, int y) {
             view = TEXT;
             locate(jump);
             changed();
-        } else if (y <= 335 && x >= 50 && x < 182)
+        } else if (y <= 335 && x >= 50 && x < 144)
             timeout_open();
-        else if (y <= 335 && x >= 184 && x <= 310)
+        else if (y <= 335 && x >= 220 && x <= 310)
             toggle_menu();
     }
 }
@@ -533,7 +541,7 @@ static void paint_shelf(void) {
                           : !strcmp(dir, ROOT "/Books") ? UI("我的书架", "Library")
                           : folder                      ? folder + 1
                                                         : dir;
-    middle(lang_saved ? caption : UI("语言未保存", "Language not saved"), 80, 20, 239, t.fg);
+    label(lang_saved ? caption : UI("语言未保存", "Language not saved"), 147, 80, 19, 166, 1, t.fg);
     if (!total) {
         book_icon(180, 136, 65, t.accent, t.bg);
         middle(UI("书架还是空的", "No books here"), 197, 22, 300, t.fg);
@@ -565,7 +573,8 @@ static void paint_shelf(void) {
         arrow(280, 285, 1, t.accent);
     snprintf(num, sizeof num, "%d / %d%s", total ? first / SHOWN + 1 : 0,
              (total + SHOWN - 1) / SHOWN, limited ? "+" : "");
-    middle(num, 287, 14, 80, t.muted);
+    label(num, 263, 80, 14, 75, 1, t.muted);
+    music_button(180, 281, 100, 31);
     box(91, 299, 98, 36, 18, t.tile);
     label(UI("息屏时间", "Screen off"), 140, 317, 16, 92, 1, t.accent);
     box(197, 299, 70, 36, 18, t.tile);
@@ -621,10 +630,11 @@ static void paint_menu(void) {
     snprintf(buf, sizeof buf, "%.1f%%", 100.0 * pages[current] / length);
     middle(buf, 223, 18, 110, t.fg);
     middle(UI("回到开头", "Start over"), 247, 14, 120, t.muted);
-    box(67, 274, 111, 43, 21, t.tile);
-    label(UI("息屏时间", "Screen off"), 122, 295, 17, 101, 1, t.accent);
-    box(186, 274, 106, 43, 21, t.accent);
-    label(UI("继续阅读", "Resume"), 239, 295, 17, 96, 1, t.bg);
+    box(60, 270, 81, 40, 20, t.tile);
+    label(UI("息屏", "Screen"), 100, 290, 16, 74, 1, t.accent);
+    music_button(181, 290, 76, 40);
+    box(221, 270, 79, 40, 20, t.accent);
+    label(UI("继续", "Resume"), 260, 290, 16, 73, 1, t.bg);
 }
 static void paint_timeout(void) {
     middle(UI("自动息屏", "Screen timeout"), 44, 21, 182, t.fg);
@@ -649,7 +659,11 @@ static void paint_timeout(void) {
 static void paint(void) {
     t = themes[theme];
     box(0, 0, 360, 360, 0, t.bg);
-    if (view == SHELF)
+    if (view == PLAYER)
+        paint_player();
+    else if (view == SONGS)
+        paint_songs();
+    else if (view == SHELF)
         paint_shelf();
     else if (view == TEXT)
         paint_text();
@@ -661,6 +675,7 @@ static void paint(void) {
         middle(notice, 162, 20, 310, t.fg);
         middle(UI("轻触返回", "Tap to return"), 205, 17, 210, t.accent);
     }
+    paint_volume();
     update = 0;
 }
 static void tick(int elapsed) {
@@ -669,6 +684,7 @@ static void tick(int elapsed) {
         persist();
 }
 static void finish(void) {
+    music_exit();
     close_book();
     free(items);
     items = NULL;

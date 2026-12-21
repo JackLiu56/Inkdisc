@@ -1,19 +1,17 @@
-# Inkdisc 1.2 for DISC
+# Inkdisc 1.3
 
-Changes relative to the Inkdisc main archive at commit `873d7b74877f8012ab22e9c1faf857b91527a008`.
+Changes relative to the Inkdisc-main 1.2 source package.
 
-## Reader
+- Added local music playback from the library and reading menu. MP3, FLAC and WAV use the firmware decoder and wired output. The player shows elapsed time, the reported sample rate, playback status and volume.
+- Added folder browsing, automatic next track, previous, next, pause, resume and stop. Playback continues while reading and while the display sleeps.
+- Added a playback worker in `audio.h` and a bilingual browser and player in `music.h`. The reader and music browser keep separate file lists.
+- Updated `screen.h` for hardware controls and `disc.h` for queue advancement during display sleep. Volume keys turn pages again after Stop. The center of the reading screen always opens the menu once pagination is ready.
+- Updated the Makefile to include the decoder and tinyalsa headers and create the Music folder. Updated the English guides, test harness and previews.
+- Preserved the app name, icon, sample book, settings and reading positions. No preference migration is required.
 
-- `reader.c` adds the Screen off menu in both languages. Open it from the library or the reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. The reader stores this preference in `data/screen_timeout`.
-- `screen.h` tracks inactivity, saves progress before sleep, restores brightness on wake and ignores residual touches until release. It skips automatic sleep while a finger is down, while locating a page or when the hardware keys are unavailable.
-- `disc.h` connects those functions to the hardware. Rendering and pagination pause while the screen is dark. Press Power briefly to wake it.
+## Physical device checks still needed
 
-## Packaging and checks
-
-- `Makefile` tracks the new header and packages the original English `assets/sample.txt` as `Books/Please-Hold.txt`. It also copies the full guide to the card.
-- `README.md` and `README-English.txt` cover the new settings. `User-Guide.txt` replaces the versioned 1.1 guide. The Inkdisc notice includes the new version.
-- `tests/check.c` exercises timeout choices, preference loading, wake behavior, simulated hardware failures and pagination of Please Hold. `tests/icons.js` supports the additional preview frames.
-
-## Upgrade
-
-Exit Inkdisc and merge the new app files into the existing folder. Keep your data, personal font and books. The launcher name, icon, text decoder, font renderer and existing progress format are unchanged. The TF archive reuses the 1.2 MIPS executable because the production sources match that build byte for byte. It contains no user preferences. Test sleep and wake on your DISC before relying on the timer.
+1. Use wired output with headphones off your ears. Try a 44.1 kHz stereo WAV at a low level, then an MP3 and a 48 kHz FLAC.
+2. Check pause, volume zero, manual track changes and automatic transitions between different rates.
+3. Open a book, turn pages, let the display time out and check that playback continues. Test the hardware keys before waking the display.
+4. Stop music, verify page keys, exit and confirm the original player works again. Check that the book position survives relaunch.

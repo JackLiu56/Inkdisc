@@ -165,7 +165,9 @@ static void check_layout(const Byte *s, Pos n) {
         }
     }
 }
+#include "music_test.h"
 int main(void) {
+    check_audio();
     assert(font_open("C:/Windows/Fonts/msyh.ttc"));
     assert(start_reader("../assets"));
     assert(have_gbk);
@@ -264,6 +266,7 @@ int main(void) {
     tick(10);
     assert(current == 1 && pages[current] == pos);
     check_screen();
+    check_music();
     tap(180, 177);
     assert(view == MENU);
     render("menu.raw");
@@ -325,9 +328,16 @@ int main(void) {
     assert(!strcmp(dir, ROOT) && english);
     tap(228, 45);
     assert(!english);
+    tap(180, 282);
+    assert(view == SONGS);
+    tap(140, 162);
+    assert(view == PLAYER);
+    tap(130, 45);
+    assert(view == SHELF && audio_live(audio_state()));
     tap(233, 317);
     assert(quit);
     finish();
+    assert(audio_state() == A_IDLE && !playlist && !tracks);
     puts("PASS: encodings, 5 sizes, wrap, round margins, gestures, position, themes, exit, EN/ZH "
          "toggle, persistence, navigation");
     return 0;

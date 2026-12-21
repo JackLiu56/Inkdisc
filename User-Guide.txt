@@ -1,9 +1,9 @@
-INKDISC 1.2
+INKDISC 1.3
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
 
-After installing version 1.2, open Please-Hold.txt in the Books
+After installing version 1.3, open Please-Hold.txt in the Books
 folder at the root of your TF card.
 The English story works in either interface language.
 
@@ -13,12 +13,39 @@ Inkdisc remembers your choice. The launcher always shows 墨页. Book
 titles, folder names and the text of each book stay in their original
 language.
 
+LISTEN WHILE READING
+
+Put your own MP3, FLAC or WAV files in Music at the root of the TF card.
+You can also browse other folders with Up. Use wired headphones. Start
+with the headphones off your ears and raise the level gradually.
+
+1. Tap Music in the library or reading menu. Select a folder or track.
+   Swipe left or right to browse more files. The list shows up to 4,096
+   visible folders and tracks per directory.
+2. Tap a track to play it. Inkdisc plays the rest of that folder in
+   filename order and stops after the last song. Prev and Next wrap
+   around. Use Files to browse and Player to return to your current song.
+3. Tap Library or Menu at the top left to go back. From the reading menu,
+   tap Resume. Use touch or swipes to turn pages while listening.
+4. While a song is playing or paused, Play toggles pause and the volume
+   keys adjust the listening level. These keys work with the screen off.
+   Tap the center of the book to open its menu. Power still wakes the
+   display. The music continues during automatic screen timeout.
+5. To release the audio device, tap Music and then Stop. Outside the
+   player, the keys return to their reader functions. Exit stops playback.
+
+Volume starts at 6 of 24 on each launch. Level zero is silent. Pause
+keeps the audio session active. Stop releases it and resets the song.
+The time counter shows elapsed playback, not the total track duration.
+Music playback does not carry over from the stock player or resume after
+you exit Inkdisc. Bluetooth and USB audio are outside this release.
+
 AUTOMATIC SCREEN TIMEOUT
 
-Tap Screen off at the bottom left of the library or reading menu.
-From a book, tap the center or press Play to reach that menu.
+Tap Screen off in the library or Screen in the reading menu.
+From a book, tap the center to reach that menu.
 The check mark shows your current setting. Tap a duration to apply it
-and return. Tap Back or press Play to leave the setting unchanged.
+and return. Tap Back to leave the setting unchanged.
 
 Choose 30 seconds, 1 minute, 2 minutes (default), 5 minutes, 10 minutes
 or Never. Never keeps the display on until you press Power. This is an
@@ -43,13 +70,13 @@ The target model has a 360 x 360 round screen and two CS43131 DACs.
 1. Start with the TF card installation package or the contents of the
    build/tfcard folder after compiling the source. If you downloaded
    source code, follow README.md first.
-2. Merge the apps and Books folders into the root of your TF card.
+2. Merge the apps, Books and Music folders into the root of your TF card.
    Keep existing files. The manifest should be at apps/inkdisc/app.json.
 3. Insert the card. In the DISC file browser, tap that app.json file
    and confirm installation.
 4. Return to the home screen and open 墨页. The card must stay inserted.
 
-Upgrading from 1.0 or 1.1
+Upgrading from 1.0, 1.1 or 1.2
 Exit Inkdisc first. Copy the new files into apps/inkdisc, replacing
 matching files. Keep the existing data folder, any custom font.ttf and
 your Books folder. Open app.json again from the same path to refresh
@@ -69,7 +96,7 @@ Tap a title to read it or a folder to open it. Tap Up at the top left
 to go up one level. At the card root, that button changes to Refresh.
 
 Each screen shows up to four items. Use the arrows, swipe horizontally
-or press a volume key to move between screens. A plus sign after the
+or use a volume key when music is stopped. A plus sign after the
 page count means the folder exceeds the display limit of 4,096 visible
 folders and TXT files. Split the contents into smaller folders.
 
@@ -77,6 +104,9 @@ Tap Exit at the bottom of the library to return to the player. On
 supported firmware, holding Power for about three seconds also exits.
 
 READING
+
+When music is playing or paused, use the touch controls listed below.
+The reading key shortcuts apply when music is stopped.
 
 Previous page    Tap the left side, swipe right or press Volume +.
 Next page        Tap the right side, swipe left or press Volume -.
@@ -137,12 +167,21 @@ Strange characters
 Save a copy of the book as UTF-8 on a computer. If only certain letters
 appear as squares, try a font that includes those characters.
 
-Music stops when the app starts
-The firmware may suspend the stock player. Inkdisc reads offline and
-does not manage the DAC, play music, start Bluetooth or use the network.
+Decoder unavailable
+The firmware must supply the newer FiiO decoder library and dependencies.
+Check playback in the SDK Wooden Fish example on the same firmware.
+Reading remains available without the decoder.
+
+Cannot decode track
+Try a local stereo 44.1 kHz PCM WAV or a standard MP3. Some encodings and
+sample rates may be unsupported even when the extension is recognized.
+
+Output unavailable
+Check the wired connection and try a standard 44.1 or 48 kHz track.
+Exit and reopen Inkdisc to request a fresh audio session.
 
 TEST COVERAGE
 
-Desktop tests use a simulated clock, key input, display and desktop font. Page counts and
+Desktop tests use a simulated PCM stream, clock, keys and display. Page counts and
 glyphs may vary on the device. Hardware behavior has not been verified
 on a physical DISC as part of this build.

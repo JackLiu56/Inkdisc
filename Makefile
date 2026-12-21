@@ -6,7 +6,7 @@ CROSS_COMPILE ?= $(SDK_ROOT)/toolchain/bin/mips-linux-gnu-
 CC := $(CROSS_COMPILE)gcc
 B := build
 APP := $(B)/tfcard/apps/inkdisc
-CPPFLAGS := -I$(SDK_ROOT)/include -I$(TP)/lvgl/include -I$(TP)/lvgl/include/lvgl/src \
+CPPFLAGS := -I$(TP)/tinyalsa/include/tinyalsa -I$(TP)/fiio_decoder/include -I$(SDK_ROOT)/include -I$(TP)/lvgl/include -I$(TP)/lvgl/include/lvgl/src \
   -I$(TP)/freetype/include/freetype2 -I$(DRV) -I$(DRV)/display -I$(DRV)/indev \
   -D_GNU_SOURCE -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE \
   -DMAKE_SCREEN_RESOLUTION=2 -DMAKE_FBIO_WAITFORVSYNC -DLV_MAKE_BY_MIPS
@@ -22,7 +22,7 @@ all: $(B)/inkdisc
 
 $(B):
 	mkdir -p $@
-$(B)/reader.o: reader.c text.h paint.h disc.h screen.h Makefile | $(B)
+$(B)/reader.o: reader.c text.h paint.h disc.h screen.h audio.h music.h Makefile | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
@@ -31,7 +31,7 @@ $(B)/evdev.o: $(DRV)/indev/evdev.c | $(B)
 $(B)/inkdisc: $(OBJ) $(LIBS) Makefile
 	$(CC) $(LDFLAGS) $(OBJ) $(LIBS) -lm -pthread -ldl -o $@
 package: $(B)/inkdisc
-	mkdir -p $(APP)/licenses $(B)/tfcard/Books
+	mkdir -p $(APP)/licenses $(B)/tfcard/Books $(B)/tfcard/Music
 	install -m 0755 $(B)/inkdisc $(HW) $(APP)/
 	install -m 0644 assets/app.json assets/icon.png assets/gbk.dat $(APP)/
 	install -m 0644 assets/licenses/*.txt $(APP)/licenses/

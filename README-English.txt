@@ -1,18 +1,21 @@
-Inkdisc 1.2 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.3 | Offline TXT reader for SNOWSKY DISC
 
-Upgrade from 1.0 or 1.1
+Upgrade from 1.0, 1.1 or 1.2
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
 
 First installation
-Copy apps and Books to the TF card root. In the DISC file browser, open apps/inkdisc/app.json and confirm installation. Launch 墨页. The app requires DISC firmware with third-party app support and the system Chinese font or a compatible font.ttf in the app folder.
+Copy apps, Books and Music to the TF card root. In the DISC file browser, open apps/inkdisc/app.json and confirm installation. Launch 墨页. The app requires DISC firmware with third-party app support and the system Chinese font or a compatible font.ttf in the app folder.
 
 Tap English at the top right of the library or reading menu. Tap 中文 to switch back. Your choice is saved on the card. Book titles, text and the launcher name do not change.
 
 Reading
-Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. The app doesn't play audio.
+Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. Key shortcuts for reading apply when playback is stopped.
+
+Music
+Tap Music in the library or reading menu and select a local MP3, FLAC or WAV. Return using Library or Menu. While playing or paused, use touch to read, Play to pause or resume, and the volume keys to adjust volume. These keys work with the display off. Start quietly. Volume resets to 6/24 at launch. Stop releases the wired output. Requires the newer FiiO decoder in the firmware.
 
 Screen off
-Open Screen off in the library or reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.
+Open Screen off in the library or Screen in the reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.
 
 See User-Guide.txt for full instructions and troubleshooting. The included sample is Books/Please-Hold.txt.
 

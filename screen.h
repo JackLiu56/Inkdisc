@@ -69,6 +69,17 @@ static void check_idle(int key_available) {
 static void handle_key(disc_hw_key key, int value) {
     if (value != 1 && value != 2)
         return;
+    int listening = audio_live(audio_state());
+    if (listening && key != DISC_HW_KEY_POWER) {
+        if (value == 1) {
+            if (key == DISC_HW_KEY_VOLUME_UP) change_volume(1);
+            if (key == DISC_HW_KEY_VOLUME_DOWN) change_volume(-1);
+            if (key == DISC_HW_KEY_PLAY) audio_toggle();
+            if (!asleep) activity();
+            update = 1;
+        }
+        return;
+    }
     if (asleep && key != DISC_HW_KEY_POWER)
         return;
     activity();
@@ -76,7 +87,16 @@ static void handle_key(disc_hw_key key, int value) {
         return;
     if (key == DISC_HW_KEY_POWER)
         power();
-    else if (key == DISC_HW_KEY_VOLUME_UP)
+    else if (view == PLAYER && key == DISC_HW_KEY_PLAY)
+        play_index(position_song);
+    else if (view == PLAYER && key == DISC_HW_KEY_VOLUME_UP)
+        change_volume(1);
+    else if (view == PLAYER && key == DISC_HW_KEY_VOLUME_DOWN)
+        change_volume(-1);
+    else if (view == SONGS && key == DISC_HW_KEY_PLAY) {
+        view = music_origin;
+        update = 1;
+    } else if (key == DISC_HW_KEY_VOLUME_UP)
         turn(-1);
     else if (key == DISC_HW_KEY_VOLUME_DOWN)
         turn(1);
