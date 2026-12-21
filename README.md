@@ -34,7 +34,7 @@ Open a book, tap the center of the page and choose **Music**. Select a track, ta
 | Reading menu | Tap the center of the page | Play when playback is stopped |
 | Pause / resume music | Tap **Pause** or **Play** in the player | Play while a track is active |
 | Adjust volume | Tap **−** or **+** in the player | Volume keys while playing or paused |
-| Turn the screen off or wake it | Set a timeout under **Screen off** in the library | Short press Power |
+| Turn the screen off or wake it | Open **Settings → Screen timeout** from the library or reading menu | Short press Power |
 
 Tap **Stop** in the player to return the keys to reading mode. Pausing keeps them assigned to music.
 
@@ -44,12 +44,14 @@ Tap **Stop** in the player to return the keys to reading mode. Pausing keeps the
 - **Books** — Put plain `.txt` files up to 12 MiB each in `Books/`. Use UTF-8, UTF-16 with a byte order mark, or common GBK text. Convert EPUB and PDF books to plain text first.
 - **Music** — Browse local MP3, FLAC and WAV files in `Music/`. Play in order, repeat one, repeat all or shuffle. Drag the progress bar to seek when the duration is known.
 - **Sound** — Adjust 120 volume steps, Low or High digital gain, DRE and six DAC filters. Step 0 mutes playback.
-- **Display** — Set the timeout to 30 seconds or to 1, 2, 5 or 10 minutes. Choose **Never** to keep the display on. The default is two minutes.
+- **Brightness** — In **Settings → Brightness**, drag the slider or tap **− / +** to adjust the backlight from 5% to 100%. Inkdisc remembers your choice. **Follow system** uses the brightness at launch. Exiting normally restores that level.
+- **About** — Open **Settings → About** to check the installed version, even when offline.
+- **Screen timeout** — Set the timeout to 30 seconds or to 1, 2, 5 or 10 minutes. Choose **Never** to keep the display on. The default is two minutes.
 
 <details>
-<summary><strong>View all nine screens</strong></summary>
+<summary><strong>View nine screens</strong></summary>
 
-![Library, reading, text settings, screen timeout, music library, player, sound, gain and filters](./inkdisc/screenshots/Inkdisc-Overview-EN.png)
+![Library, reading, text settings, brightness, music library, player, sound, gain and filters](./inkdisc/screenshots/Inkdisc-Overview-EN.png)
 
 The previews show sample books and tracks. A green bolt indicates charging. When the battery is discharging at 15% or below, the icon turns red.
 

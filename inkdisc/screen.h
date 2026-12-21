@@ -3,7 +3,6 @@
 #ifndef INK_SCREEN_H
 #define INK_SCREEN_H
 static int asleep, touch_down, wake_guard;
-static unsigned light = 60;
 static uint32_t last_input, woke_at;
 static void activity(void) { last_input = now_ms(); }
 
@@ -40,6 +39,7 @@ static void wake_screen(void) {
 static void sleep_screen(void) {
     if (asleep)
         return;
+    brightness_end();
     scrub_end(0, 0);
     save_audio_settings();
     persist();

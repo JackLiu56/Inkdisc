@@ -1,4 +1,4 @@
-/* Inkdisc 1.4.4 | TXT reader and music player for SNOWSKY DISC */
+/* Inkdisc | TXT reader and music player for SNOWSKY DISC */
 #include "text.h"
 #include "paint.h"
 #include <errno.h>
@@ -29,8 +29,9 @@ static Byte *book;
 static Pos length, *pages, used, room, current, target;
 static int locating, failed, dirty, delay_save, update = 1, quit, theme, scale = 1;
 static const int sizes[] = {16, 19, 22, 25, 28};
-enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER, SOUND, FILTERS, GAIN };
-static enum View return_view;
+enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER, SOUND, FILTERS, GAIN,
+            SETTINGS, BRIGHTNESS, ABOUT };
+static enum View settings_origin;
 static const unsigned delays[] = {30, 60, 120, 300, 600, 0};
 static unsigned timeout_sec = 120;
 static int timeout_saved = 1;
@@ -129,14 +130,14 @@ static void load_timeout(void) {
             }
     timeout_saved = 1;
 }
-static void timeout_open(void) {
-    return_view = view;
-    view = TIMEOUT;
+static void settings_open(void) {
+    settings_origin = view;
+    view = SETTINGS;
     update = 1;
 }
 static void timeout_tap(int x, int y) {
     if (y >= 274 && y <= 335 && x >= 108 && x <= 252) {
-        view = return_view;
+        view = SETTINGS;
         update = 1;
         return;
     }
@@ -147,13 +148,15 @@ static void timeout_tap(int x, int y) {
         timeout_sec = delays[i];
         timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
         if (timeout_saved)
-            view = return_view;
+            view = SETTINGS;
         update = 1;
         break;
     }
 }
 static int style_dirty;
+static void save_brightness(void);
 static void persist(void) {
+    save_brightness();
     if (!timeout_saved)
         timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
     if (!lang_saved)
@@ -190,6 +193,7 @@ static int cmp_entry(const void *a, const void *b) {
     return u->folder != v->folder ? v->folder - u->folder : strcmp(u->name, v->name);
 }
 #include "music.h"
+#include "settings.h"
 static void shelf(void) {
     close_book();
     view = SHELF;
@@ -410,8 +414,8 @@ static void turn(int dirn) {
     }
 }
 static void toggle_menu(void) {
-    if (view == TIMEOUT)
-        view = return_view;
+    if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT || view == TIMEOUT)
+        settings_back();
     else if (view == MENU)
         view = TEXT;
     else if (view == TEXT && !locating)
@@ -427,6 +431,10 @@ static void tap(int x, int y) {
     if ((view == SHELF && y >= 269 && y < 299 && x >= 126 && x <= 234) ||
         (view == MENU && y >= 269 && y <= 324 && x >= 144 && x <= 219)) {
         music_open();
+        return;
+    }
+    if (view == SETTINGS || view == ABOUT || view == BRIGHTNESS) {
+        settings_tap(x, y);
         return;
     }
     if (view == TIMEOUT) {
@@ -455,7 +463,7 @@ static void tap(int x, int y) {
         }
         if (y >= 274) {
             if (y >= 298 && y <= 341 && x >= 76 && x < 191)
-                timeout_open();
+                settings_open();
             else if (y >= 298 && y <= 341 && x >= 194 && x <= 278)
                 quit = 1;
             else if (y <= 310 && x < 100)
@@ -524,7 +532,7 @@ static void tap(int x, int y) {
             locate(jump);
             changed();
         } else if (y <= 335 && x >= 50 && x < 144)
-            timeout_open();
+            settings_open();
         else if (y <= 335 && x >= 220 && x <= 310)
             toggle_menu();
     }
@@ -581,7 +589,7 @@ static void paint_shelf(void) {
     label(num, 263, 80, 14, 75, 1, t.muted);
     music_button(180, 281, 100, 31);
     box(91, 299, 98, 36, 18, t.tile);
-    label(UI("息屏时间", "Screen off"), 140, 317, 16, 92, 1, t.accent);
+    label(UI("设置", "Settings"), 140, 317, 16, 92, 1, t.accent);
     box(197, 299, 70, 36, 18, t.tile);
     label(UI("退出", "Exit"), 232, 317, 16, 62, 1, t.accent);
 }
@@ -636,7 +644,7 @@ static void paint_menu(void) {
     middle(buf, 223, 18, 110, t.fg);
     middle(UI("回到开头", "Start over"), 247, 14, 120, t.muted);
     box(60, 270, 81, 40, 20, t.tile);
-    label(UI("息屏", "Screen"), 100, 290, 16, 74, 1, t.accent);
+    label(UI("设置", "Settings"), 100, 290, 16, 74, 1, t.accent);
     music_button(181, 290, 76, 40);
     box(221, 270, 79, 40, 20, t.accent);
     label(UI("继续", "Resume"), 260, 290, 16, 73, 1, t.bg);
@@ -678,6 +686,8 @@ static void paint(void) {
         paint_menu();
     else if (view == TIMEOUT)
         paint_timeout();
+    else if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT)
+        paint_settings();
     else {
         middle(notice, 162, 20, 310, t.fg);
         middle(UI("轻触返回", "Tap to return"), 205, 17, 210, t.accent);

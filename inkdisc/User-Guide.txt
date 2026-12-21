@@ -1,9 +1,9 @@
-INKDISC 1.4.4
+INKDISC 1.5.0
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
 
-After installing version 1.4.4, open Please-Hold.txt in the Books
+After installing Inkdisc, open Please-Hold.txt in the Books
 folder at the root of your TF card.
 The English story works in either interface language.
 
@@ -90,10 +90,28 @@ Pause keeps the output active. Stop releases it and resets the song.
 Music playback does not carry over from the stock player or resume after
 you exit Inkdisc. Bluetooth and USB audio are outside this release.
 
+SETTINGS
+
+Open Settings in the library or reading menu. From a book, tap the
+center to reach the reading menu. Tap About to check the installed
+version. Tap Back to return to Settings, then Back again to leave.
+
+BRIGHTNESS
+
+Select Brightness. Drag or tap the slider for an immediate preview.
+Tap minus or plus to change the level by five percentage points.
+Manual brightness ranges from 5% to 100%. To turn off the screen,
+press Power briefly or use Screen timeout.
+
+Inkdisc remembers manual brightness in apps/inkdisc/data/brightness.
+It restores that level when the screen wakes or the app starts again.
+Follow system uses the brightness at launch and clears the override.
+A normal exit restores the brightness from before you opened Inkdisc.
+If the card is read-only, changes may last only for this session.
+
 AUTOMATIC SCREEN TIMEOUT
 
-Tap Screen off in the library or Screen in the reading menu.
-From a book, tap the center to reach that menu.
+Tap Settings, then Screen timeout.
 The check mark shows your current setting. Tap a duration to apply it
 and return. Tap Back to leave the setting unchanged.
 
@@ -126,7 +144,7 @@ The target model has a 360 x 360 round screen and two CS43131 DACs.
    and confirm installation.
 4. Return to the home screen and open 墨页. The card must stay inserted.
 
-Upgrading from 1.0 through 1.4.3
+Upgrading from an earlier version
 Exit Inkdisc first. Copy the new files into apps/inkdisc, replacing
 matching files. Keep the existing data folder, any custom font.ttf and
 your Books folder. Open app.json again from the same path to refresh

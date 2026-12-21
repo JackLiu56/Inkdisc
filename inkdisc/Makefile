@@ -4,6 +4,9 @@ TP := $(SDK_ROOT)/third_party
 DRV := $(TP)/lv_drivers
 CROSS_COMPILE ?= $(SDK_ROOT)/toolchain/bin/mips-linux-gnu-
 CC := $(CROSS_COMPILE)gcc
+# GitHub release source archives only include inkdisc/.
+VERSION_FILE := $(wildcard ../VERSION)
+INK_VERSION := $(if $(VERSION_FILE),$(strip $(file <../VERSION)),$(word 3,$(file <CHANGES.md)))
 B := build
 APP := $(B)/tfcard/apps/inkdisc
 CPPFLAGS := -I$(TP)/tinyalsa/include/tinyalsa -I$(TP)/fiio_decoder/include -I$(SDK_ROOT)/include -I$(TP)/lvgl/include -I$(TP)/lvgl/include/lvgl/src \
@@ -22,8 +25,8 @@ all: $(B)/inkdisc
 
 $(B):
 	mkdir -p $@
-$(B)/reader.o: reader.c battery.h text.h paint.h disc.h screen.h audio.h music.h engine.h gain_check.h track_info.h player_ui.h Makefile | $(B)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+$(B)/reader.o: reader.c settings.h $(VERSION_FILE) CHANGES.md battery.h text.h paint.h disc.h screen.h audio.h music.h engine.h gain_check.h track_info.h player_ui.h Makefile | $(B)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DINK_VERSION='"$(INK_VERSION)"' -c $< -o $@
 $(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(B)/evdev.o: $(DRV)/indev/evdev.c | $(B)

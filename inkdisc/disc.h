@@ -54,19 +54,28 @@ static void touch_event(lv_event_t *ev) {
     if (code == LV_EVENT_PRESSED) {
         start = pt;
         touch_down = 1;
-        scrub_begin(pt.x, pt.y);
+        if (!brightness_begin(pt.x, pt.y))
+            scrub_begin(pt.x, pt.y);
     }
+    if (code == LV_EVENT_PRESSING && touch_down && brightness_drag)
+        brightness_move(pt.x);
     if (code == LV_EVENT_PRESSING && touch_down && scrub_x >= 0 && scrub_x != pt.x) {
         scrub_x = pt.x < 0 ? 0 : pt.x;
         update = 1;
     }
     if (code == LV_EVENT_PRESS_LOST) {
+        brightness_end();
         scrub_end(0, 0);
         touch_down = 0;
     }
     if (code == LV_EVENT_RELEASED && touch_down) {
         touch_down = 0;
         activity();
+        if (brightness_drag) {
+            brightness_move(pt.x);
+            brightness_end();
+            return;
+        }
         if (scrub_x >= 0) {
             scrub_end(pt.x, 1);
             return;
@@ -99,7 +108,7 @@ static int keys(int fd) {
 }
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "--help")) {
-        puts("Inkdisc 1.4.4 | TXT + music | /tmp/sdcard/Books and Music");
+        puts("Inkdisc " INK_VERSION " | TXT + music | /tmp/sdcard/Books and Music");
         return 0;
     }
     char path[CAP], home[CAP];
@@ -162,6 +171,7 @@ int main(int argc, char **argv) {
     lv_obj_add_flag(canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(canvas, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(canvas, touch_event, LV_EVENT_ALL, NULL);
+    load_brightness();
     key = disc_hw_keys_open();
     uint32_t prev = now_ms();
     activity();
@@ -191,6 +201,7 @@ int main(int argc, char **argv) {
 release:
     persist();
     wake_screen();
+    restore_brightness();
     if (key >= 0)
         close(key);
     evdev_close();

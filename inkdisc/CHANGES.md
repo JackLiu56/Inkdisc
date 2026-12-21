@@ -1,3 +1,10 @@
+# Inkdisc 1.5.0
+
+- Open Settings from the library or the reading menu. About shows the installed build version.
+- Adjust the backlight with a slider or the minus and plus buttons. Inkdisc remembers the level, restores it on wake and returns to the original brightness on normal exit.
+- Follow system uses the brightness from launch. Screen timeout is now in Settings.
+- Existing reading positions, themes, language and music settings are preserved.
+
 # Inkdisc 1.4.5
 
 - Test release workflow

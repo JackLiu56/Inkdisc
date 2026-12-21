@@ -11,7 +11,17 @@ typedef enum {
 static uint32_t sim_time;
 static int panel = 47, awake = 1, fail_screen, fail_touch;
 static uint32_t now_ms(void) { return sim_time; }
+static int fail_read, fail_write;
+static int disc_hw_backlight_set(unsigned level) {
+    assert(level > 0 && level <= 100 && awake);
+    if (fail_write)
+        return -1;
+    panel = (int)level;
+    return 0;
+}
 static int disc_hw_backlight_get(unsigned *level) {
+    if (fail_read)
+        return -1;
     *level = (unsigned)panel;
     return 0;
 }
@@ -129,6 +139,100 @@ static void render(const char *path) {
     assert(f);
     assert(fwrite(image, 4, 360 * 360, f) == 360 * 360);
     fclose(f);
+}
+static void check_settings(void) {
+    unsigned value, format;
+    assert(view == SHELF);
+    assert(write_setting("brightness", 101, 1));
+    load_brightness();
+    assert(original_light == 47 && light == 47 && !brightness_pref);
+    tap(140, 317);
+    assert(view == SETTINGS);
+    for (int lang = 0; lang <= 1; lang++) {
+        english = lang;
+        render(lang ? "settings-en.raw" : "settings.raw");
+        tap(180, 235);
+        assert(view == ABOUT);
+        render(lang ? "about-en.raw" : "about.raw");
+        tap(180, 308);
+        assert(view == SETTINGS);
+        tap(180, 107);
+        assert(view == BRIGHTNESS);
+        render(lang ? "brightness-en.raw" : "brightness.raw");
+        tap(180, 308);
+    }
+    english = 0;
+    tap(180, 107);
+    tap(280, 106);
+    assert(panel == 52 && !brightness_dirty);
+    tap(80, 106);
+    assert(panel == 47);
+    assert(brightness_begin(180, 170));
+    brightness_move(-20);
+    assert(panel == 5 && brightness_dirty);
+    brightness_move(360);
+    assert(panel == 100 && brightness_dirty);
+    assert(read_setting("brightness", &value, &format) && value == 47);
+    brightness_end();
+    assert(read_setting("brightness", &value, &format) && value == 100 && format == 1);
+    tap(280, 106);
+    assert(panel == 100);
+    tap(66, 170);
+    tap(80, 106);
+    assert(panel == 5);
+    tap(198, 170);
+    assert(panel == 60);
+    render("brightness-manual.raw");
+    fail_write = 1;
+    tap(280, 106);
+    assert(panel == 60 && brightness_pref == 60 && brightness_error);
+    render("brightness-error.raw");
+    fail_write = 0;
+    tap(280, 106);
+    assert(!brightness_error && panel == 65);
+    assert(brightness_begin(198, 175));
+    power();
+    assert(!brightness_drag && !brightness_dirty && asleep && !panel);
+    power();
+    sim_time += 200;
+    accept_touch(0);
+    assert(panel == 60 && view == BRIGHTNESS);
+    restore_brightness();
+    assert(panel == 47);
+    original_light = brightness_pref = 0;
+    load_brightness();
+    assert(panel == 60 && original_light == 47);
+    tap(180, 236);
+    assert(!brightness_pref && panel == 47);
+    assert(read_setting("brightness", &value, &format) && !value);
+    original_light = 0;
+    fail_read = 1;
+    tap(80, 106);
+    assert(panel == 47 && brightness_error);
+    fail_read = 0;
+    char previous[CAP];
+    strcpy(previous, store);
+    strcpy(store, "missing-parent/data");
+    tap(80, 106);
+    assert(panel == 42 && brightness_dirty && !brightness_error);
+    strcpy(store, previous);
+    tap(180, 236);
+    assert(!brightness_dirty && panel == 47);
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    assert(view == SETTINGS);
+    tap(180, 308);
+    assert(view == SHELF);
+    puts("PASS: settings, About, brightness bounds, slider, wake, restore and faults");
+}
+static void open_timeout(int x, int y) {
+    tap(x, y);
+    assert(view == SETTINGS);
+    tap(180, 171);
+    assert(view == TIMEOUT);
+}
+static void leave_settings(void) {
+    assert(view == SETTINGS);
+    tap(180, 308);
 }
 static void check_text(const Byte *data, Pos n, const char *expect) {
     Pos len = 0;
@@ -253,23 +357,27 @@ int main(void) {
     scale = 1;
     strcpy(dir, ROOT "/Books");
     english = 0;
+    check_settings();
     assert(write_setting("screen_timeout", 42, 1));
     load_timeout();
     assert(timeout_sec == 120);
     for (int i = 0; i < 6; i++) {
-        tap(140, 317);
+        open_timeout(140, 317);
         assert(view == TIMEOUT);
         tap(110 + (i % 2) * 140, 117 + (i / 2) * 56);
+        leave_settings();
         assert(view == SHELF && timeout_saved && timeout_sec == delays[i]);
         timeout_sec = 999;
         load_timeout();
         assert(timeout_sec == delays[i]);
     }
-    tap(140, 317);
+    open_timeout(140, 317);
     tap(110, 173);
+    leave_settings();
     assert(timeout_sec == 120);
-    tap(140, 317);
+    open_timeout(140, 317);
     tap(180, 308);
+    leave_settings();
     assert(view == SHELF && timeout_sec == 120);
     render("shelf.raw");
     tap(229, 45);
@@ -317,25 +425,29 @@ int main(void) {
     tap(180, 177);
     assert(view == MENU);
     render("menu.raw");
-    tap(122, 295);
+    open_timeout(122, 295);
     assert(view == TIMEOUT);
     render("timeout.raw");
     tap(250, 117);
+    leave_settings();
     assert(view == MENU && timeout_sec == 60);
-    tap(122, 295);
+    open_timeout(122, 295);
     handle_key(DISC_HW_KEY_PLAY, 1);
+    leave_settings();
     assert(view == MENU);
-    tap(122, 295);
+    open_timeout(122, 295);
     tap(110, 173);
+    leave_settings();
     assert(view == MENU && timeout_sec == 120);
     Pos saved_page = current;
     tap(228, 45);
     assert(view == MENU && english && current == saved_page && theme == 0 && scale == 1);
     render("menu-en.raw");
-    tap(122, 295);
+    open_timeout(122, 295);
     assert(view == TIMEOUT);
     render("timeout-en.raw");
     tap(180, 308);
+    leave_settings();
     assert(view == MENU && current == saved_page);
     tap(239, 295);
     assert(view == TEXT && english && current == saved_page);

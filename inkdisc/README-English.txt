@@ -1,6 +1,6 @@
-Inkdisc 1.4.4 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.5.0 | Offline TXT reader for SNOWSKY DISC
 
-Upgrade from 1.0 through 1.4.3
+Upgrade from a previous version
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
 
 First installation
@@ -20,8 +20,10 @@ Sound > Gain keeps the volume number fixed. Lower the volume before selecting Hi
 Battery
 The battery icon shows a percentage, a green lightning bolt while charging, a red warning at 15% or below when discharging, or -- if unavailable. Updates pause when the screen is off.
 
-Screen off
-Open Screen off in the library or Screen in the reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.
+Settings
+Tap Settings in the library or reading menu. About shows the installed version.
+Brightness adjusts the backlight from 5% to 100%. Drag the slider or tap minus or plus. Inkdisc saves your choice and restores the original brightness on normal exit. Follow system returns to the brightness at launch.
+Open Screen timeout. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.
 
 See User-Guide.txt for full instructions and troubleshooting. The included sample is Books/Please-Hold.txt.
 
