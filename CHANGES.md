@@ -1,3 +1,7 @@
+# Inkdisc 1.4.5
+
+- Test release workflow
+
 # Inkdisc 1.4.4
 
 - Removed the manual jack selector. Both outputs use the previous 3.5 mm curve. For users of the 4.4 mm setting, this can raise the digital level by up to 2 dB below step 40.
