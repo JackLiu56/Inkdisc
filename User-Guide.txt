@@ -1,0 +1,148 @@
+INKDISC 1.2
+Offline TXT reader for SNOWSKY DISC
+
+QUICK START
+
+After installing version 1.2, open Please-Hold.txt in the Books
+folder at the root of your TF card.
+The English story works in either interface language.
+
+To switch the menus to English, tap English at the top right of the
+library or the reading menu. Tap 中文 in the same spot to switch back.
+Inkdisc remembers your choice. The launcher always shows 墨页. Book
+titles, folder names and the text of each book stay in their original
+language.
+
+AUTOMATIC SCREEN TIMEOUT
+
+Tap Screen off at the bottom left of the library or reading menu.
+From a book, tap the center or press Play to reach that menu.
+The check mark shows your current setting. Tap a duration to apply it
+and return. Tap Back or press Play to leave the setting unchanged.
+
+Choose 30 seconds, 1 minute, 2 minutes (default), 5 minutes, 10 minutes
+or Never. Never keeps the display on until you press Power. This is an
+Inkdisc preference and does not change the firmware's display timeout.
+
+A touch or button press restarts the countdown. Inkdisc pauses the timer
+while you hold a finger on the screen or it finds your saved position.
+When the timer expires, Inkdisc saves pending changes and turns off the
+display and touch input. Press Power briefly to wake the display at the
+previous brightness. Lift your finger before tapping again. Inkdisc
+keeps the current page or menu open. The device itself stays powered on.
+
+The setting is stored in apps/inkdisc/data/screen_timeout. If the card
+is read-only, the new setting may only last for the current session.
+Automatic screen-off requires a working key input device for wake-up.
+
+INSTALLATION
+
+You need a SNOWSKY DISC with firmware that supports third-party apps.
+The target model has a 360 x 360 round screen and two CS43131 DACs.
+
+1. Start with the TF card installation package or the contents of the
+   build/tfcard folder after compiling the source. If you downloaded
+   source code, follow README.md first.
+2. Merge the apps and Books folders into the root of your TF card.
+   Keep existing files. The manifest should be at apps/inkdisc/app.json.
+3. Insert the card. In the DISC file browser, tap that app.json file
+   and confirm installation.
+4. Return to the home screen and open 墨页. The card must stay inserted.
+
+Upgrading from 1.0 or 1.1
+Exit Inkdisc first. Copy the new files into apps/inkdisc, replacing
+matching files. Keep the existing data folder, any custom font.ttf and
+your Books folder. Open app.json again from the same path to refresh
+the home screen icon. The icon measures 144 x 144 pixels and has
+10 pixels of clear space at the top.
+
+To uninstall, use App Management in the system settings. The firmware
+keeps your files on the TF card.
+
+LIBRARY
+
+Inkdisc opens Books when that folder exists. Otherwise it opens the
+card root. Put your TXT files in Books or organize them in subfolders.
+This edition includes one English story, Please Hold.
+
+Tap a title to read it or a folder to open it. Tap Up at the top left
+to go up one level. At the card root, that button changes to Refresh.
+
+Each screen shows up to four items. Use the arrows, swipe horizontally
+or press a volume key to move between screens. A plus sign after the
+page count means the folder exceeds the display limit of 4,096 visible
+folders and TXT files. Split the contents into smaller folders.
+
+Tap Exit at the bottom of the library to return to the player. On
+supported firmware, holding Power for about three seconds also exits.
+
+READING
+
+Previous page    Tap the left side, swipe right or press Volume +.
+Next page        Tap the right side, swipe left or press Volume -.
+Reading menu     Tap the center or press Play.
+Screen on/off    Press Power briefly.
+
+The reading menu lets you change the following settings.
+
+Size
+Choose 16, 19, 22, 25 or 28 pixels. After a size change, the reader
+opens the page containing the first character of your previous page.
+
+Paper, Night and Jade
+Select a warm cream background, a dark background or a soft green one.
+
+Position
+Tap -10% or +10% to move through the book in roughly ten-percent steps.
+Tap Start over to return to the beginning. The menu percentage marks
+the start of the page. The thin bar below the text marks its end.
+
+Tap Resume to keep reading or Library to return to the book list.
+
+PROGRESS AND STORAGE
+
+Inkdisc saves your position after about two seconds without a page turn,
+when you return to the library, when the screen sleeps and on normal
+exit. Keep the card writable. A "Not saved" message means Inkdisc could
+not write your progress.
+
+Reading positions and preferences live in apps/inkdisc/data. Two copies
+with identical normalized text share a position. Editing the text may
+create a separate record. Menu language is stored in data/language.
+
+Large books take time to paginate, especially when resuming near the end.
+Wait for the text to appear or tap the formatting screen to go back.
+
+FILES AND FONTS
+
+The limit is 12 MiB per plain text file. UTF-8 is recommended. The reader
+also supports UTF-16 LE or BE with a byte order mark and common GBK text.
+For Big5 or four-byte GB18030 text, convert the file to UTF-8 first.
+EPUB and PDF files are unsupported.
+
+Inkdisc uses the firmware font SourceHanSans-Regular.ttc. To override
+it, place a compatible TrueType font named font.ttf in apps/inkdisc.
+Choose a font with Chinese and Latin characters so you can use both menus.
+
+TROUBLESHOOTING
+
+No installation prompt
+Check whether the firmware can install the SDK's Wooden Fish example.
+
+The app closes immediately
+Check that you copied the entire app directory, including the executable
+and libdisc_hw.so.1. Check that the system or custom font is available.
+
+Strange characters
+Save a copy of the book as UTF-8 on a computer. If only certain letters
+appear as squares, try a font that includes those characters.
+
+Music stops when the app starts
+The firmware may suspend the stock player. Inkdisc reads offline and
+does not manage the DAC, play music, start Bluetooth or use the network.
+
+TEST COVERAGE
+
+Desktop tests use a simulated clock, key input, display and desktop font. Page counts and
+glyphs may vary on the device. Hardware behavior has not been verified
+on a physical DISC as part of this build.

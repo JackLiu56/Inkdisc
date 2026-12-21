@@ -22,7 +22,7 @@ all: $(B)/inkdisc
 
 $(B):
 	mkdir -p $@
-$(B)/reader.o: reader.c text.h paint.h disc.h Makefile | $(B)
+$(B)/reader.o: reader.c text.h paint.h disc.h screen.h Makefile | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
@@ -35,7 +35,8 @@ package: $(B)/inkdisc
 	install -m 0755 $(B)/inkdisc $(HW) $(APP)/
 	install -m 0644 assets/app.json assets/icon.png assets/gbk.dat $(APP)/
 	install -m 0644 assets/licenses/*.txt $(APP)/licenses/
-	install -m 0644 assets/sample.txt $(B)/tfcard/Books/海边的旧唱片店.txt
+	install -m 0644 assets/sample.txt $(B)/tfcard/Books/Please-Hold.txt
+	install -m 0644 User-Guide.txt $(B)/tfcard/User-Guide.txt
 clean:
 	rm -rf build
 -include $(OBJ:.o=.d)

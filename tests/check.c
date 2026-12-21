@@ -1,6 +1,127 @@
 /* Windows host test. Link FreeType, build with /utf-8, run in tests directory. */
 #include <assert.h>
 #include "../reader.c"
+typedef enum {
+    DISC_HW_KEY_POWER = 1,
+    DISC_HW_KEY_PLAY,
+    DISC_HW_KEY_VOLUME_DOWN,
+    DISC_HW_KEY_VOLUME_UP
+} disc_hw_key;
+static uint32_t sim_time;
+static int panel = 47, awake = 1, fail_screen, fail_touch;
+static uint32_t now_ms(void) { return sim_time; }
+static int disc_hw_backlight_get(unsigned *level) {
+    *level = (unsigned)panel;
+    return 0;
+}
+static int disc_hw_screen_set(unsigned brightness) {
+    if (fail_screen)
+        return -1;
+    if (!brightness)
+        assert(!awake);
+    panel = (int)brightness;
+    return 0;
+}
+static int disc_hw_touch_set_awake(int value) {
+    if (fail_touch)
+        return -1;
+    if (value)
+        assert(panel != 0);
+    awake = value;
+    return 0;
+}
+#include "../screen.h"
+static void check_screen(void) {
+    assert(view == TEXT && current == 1);
+    Pos kept = pages[current];
+    timeout_sec = 30;
+    sim_time = 0xfffff000u;
+    activity();
+    sim_time += 29999;
+    check_idle(1);
+    assert(!asleep);
+    assert(accept_touch(1));
+    touch_down = 1;
+    sim_time += 32000;
+    check_idle(1);
+    assert(!asleep);
+    assert(accept_touch(0));
+    touch_down = 0;
+    sim_time += 29990;
+    check_idle(1);
+    assert(!asleep);
+    handle_key(DISC_HW_KEY_VOLUME_UP, 1);
+    assert(current == 0 && dirty);
+    sim_time += 20000;
+    handle_key(DISC_HW_KEY_VOLUME_DOWN, 1);
+    assert(current == 1);
+    sim_time += 29999;
+    check_idle(1);
+    assert(!asleep);
+    sim_time++;
+    check_idle(0);
+    assert(!asleep);
+    locating = 1;
+    check_idle(1);
+    assert(!asleep);
+    locating = 0;
+    check_idle(1);
+    assert(asleep && !panel && !awake && !dirty && saved);
+    unsigned offset, len;
+    assert(read_setting(bookid, &offset, &len) && offset == kept && len == length);
+    handle_key(DISC_HW_KEY_VOLUME_DOWN, 1);
+    assert(current == 1);
+    assert(!accept_touch(1));
+    sim_time += 240000;
+    handle_key(DISC_HW_KEY_POWER, 1);
+    assert(panel == 47 && awake && !asleep && current == 1 && view == TEXT);
+    assert(!accept_touch(1));
+    sim_time += 200;
+    assert(!accept_touch(1));
+    assert(!accept_touch(0));
+    assert(!wake_guard);
+    assert(accept_touch(0));
+    check_idle(1);
+    assert(!asleep);
+    timeout_sec = 0;
+    sim_time += 3600000;
+    check_idle(1);
+    assert(!asleep);
+    handle_key(DISC_HW_KEY_POWER, 1);
+    assert(asleep);
+    handle_key(DISC_HW_KEY_POWER, 2);
+    assert(asleep);
+    handle_key(DISC_HW_KEY_POWER, 1);
+    assert(!asleep);
+    sim_time += 200;
+    accept_touch(0);
+    timeout_sec = 120;
+    fail_screen = 1;
+    power();
+    assert(awake && !asleep && panel == 47);
+    fail_screen = 0;
+    fail_touch = 1;
+    power();
+    assert(awake && !asleep && panel == 47);
+    fail_touch = 0;
+    for (unsigned i = 0; i < 5; i++) {
+        timeout_sec = delays[i];
+        activity();
+        sim_time += delays[i] * 1000u - 1;
+        check_idle(1);
+        assert(!asleep);
+        sim_time++;
+        check_idle(1);
+        assert(asleep);
+        wake_screen();
+        sim_time += 200;
+        accept_touch(0);
+        assert(!asleep && awake && panel == 47 && current == 1);
+    }
+    timeout_sec = 120;
+    puts("PASS: deadlines, rollover, wake guard, progress, key availability, brightness, manual "
+         "power and faults");
+}
 static void render(const char *path) {
     paint();
     FILE *f = fopen(path, "wb");
@@ -68,8 +189,39 @@ int main(void) {
         memcpy(longtext + i * (sizeof mix - 1), mix, sizeof mix - 1);
     check_layout(longtext, 10000 * (sizeof mix - 1));
     free(longtext);
+    open_book("../assets/sample.txt", "Please-Hold.txt");
+    assert(book && length && valid_utf8(book, length));
+    check_layout(book, length);
+    for (int sz = 0; sz < 5; ++sz) {
+        scale = sz;
+        reflow(0);
+        while (!failed && pages[used - 1] < length)
+            tick(10);
+        assert(!failed && used > 1 && pages[used - 1] == length);
+        printf("Please Hold, %d px, %u pages\n", reading_size, used - 1);
+    }
+    shelf();
+    scale = 1;
     strcpy(dir, ROOT "/Books");
     english = 0;
+    assert(write_setting("screen_timeout", 42, 1));
+    load_timeout();
+    assert(timeout_sec == 120);
+    for (int i = 0; i < 6; i++) {
+        tap(140, 317);
+        assert(view == TIMEOUT);
+        tap(110 + (i % 2) * 140, 117 + (i / 2) * 56);
+        assert(view == SHELF && timeout_saved && timeout_sec == delays[i]);
+        timeout_sec = 999;
+        load_timeout();
+        assert(timeout_sec == delays[i]);
+    }
+    tap(140, 317);
+    tap(110, 173);
+    assert(timeout_sec == 120);
+    tap(140, 317);
+    tap(180, 308);
+    assert(view == SHELF && timeout_sec == 120);
     render("shelf.raw");
     tap(229, 45);
     assert(view == SHELF && english && lang_saved);
@@ -90,7 +242,7 @@ int main(void) {
     total = prev_total;
     assert(!english);
 
-    open_book("../assets/sample.txt", "海边的旧唱片店.txt");
+    open_book("../assets/sample.txt", "Please-Hold.txt");
     assert(view == TEXT);
     locate(0);
     tick(10);
@@ -107,18 +259,35 @@ int main(void) {
     tick(2500);
     assert(saved);
     shelf();
-    open_book("../assets/sample.txt", "海边的旧唱片店.txt");
+    open_book("../assets/sample.txt", "Please-Hold.txt");
     tick(10);
     tick(10);
     assert(current == 1 && pages[current] == pos);
+    check_screen();
     tap(180, 177);
     assert(view == MENU);
     render("menu.raw");
+    tap(122, 295);
+    assert(view == TIMEOUT);
+    render("timeout.raw");
+    tap(250, 117);
+    assert(view == MENU && timeout_sec == 60);
+    tap(122, 295);
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    assert(view == MENU);
+    tap(122, 295);
+    tap(110, 173);
+    assert(view == MENU && timeout_sec == 120);
     Pos saved_page = current;
     tap(228, 45);
     assert(view == MENU && english && current == saved_page && theme == 0 && scale == 1);
     render("menu-en.raw");
-    tap(180, 299);
+    tap(122, 295);
+    assert(view == TIMEOUT);
+    render("timeout-en.raw");
+    tap(180, 308);
+    assert(view == MENU && current == saved_page);
+    tap(239, 295);
     assert(view == TEXT && english && current == saved_page);
     toggle_menu();
     tap(228, 45);
@@ -156,7 +325,7 @@ int main(void) {
     assert(!strcmp(dir, ROOT) && english);
     tap(228, 45);
     assert(!english);
-    tap(180, 320);
+    tap(233, 317);
     assert(quit);
     finish();
     puts("PASS: encodings, 5 sizes, wrap, round margins, gestures, position, themes, exit, EN/ZH "

@@ -32,7 +32,7 @@ function aa(x,y){
 }
 png(path.join(__dirname,'../assets/icon.png'),144,144,aa)
 if(process.argv[2]){
- let raw=['shelf','menu','menu-en'].map(n=>fs.readFileSync(path.join(__dirname,n+'.raw')))
+ let raw=['menu','timeout','timeout-en'].map(n=>fs.readFileSync(path.join(__dirname,n+'.raw')))
  png(process.argv[2],1140,380,(x,y)=>{
   let which=Math.floor(x/380);x=x%380-10;y-=10;
   let radius=Math.hypot(x-179.5,y-179.5),alpha=Math.max(0,Math.min(1,180-radius))

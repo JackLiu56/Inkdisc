@@ -1,4 +1,4 @@
-Inkdisc 1.1 for SNOWSKY DISC
+Inkdisc 1.2 for SNOWSKY DISC
 Portions of this software are copyright (C) 2020 The FreeType Project
 (www.freetype.org). All rights reserved.
 This software is based in part on the work of the FreeType Team.

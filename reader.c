@@ -1,4 +1,4 @@
-/* Inkdisc 1.1 | a small, offline TXT reader for SNOWSKY DISC */
+/* Inkdisc 1.2 | a small, offline TXT reader for SNOWSKY DISC */
 #include "text.h"
 #include "paint.h"
 #include <errno.h>
@@ -29,12 +29,33 @@ static Byte *book;
 static Pos length, *pages, used, room, current, target;
 static int locating, failed, dirty, delay_save, update = 1, quit, theme, scale = 1;
 static const int sizes[] = {16, 19, 22, 25, 28};
-enum View { SHELF, TEXT, MENU, NOTICE };
+enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT };
+static enum View return_view;
+static const unsigned delays[] = {30, 60, 120, 300, 600, 0};
+static unsigned timeout_sec = 120;
+static int timeout_saved = 1;
 static enum View view;
 static const char *notice;
 static int saved = 1;
 static int english;
 #define UI(zh, en) (english ? (en) : (zh))
+
+static const char *duration_name(unsigned seconds) {
+    switch (seconds) {
+    case 30:
+        return UI("30 秒", "30 sec");
+    case 60:
+        return UI("1 分钟", "1 min");
+    case 120:
+        return UI("2 分钟", "2 min");
+    case 300:
+        return UI("5 分钟", "5 min");
+    case 600:
+        return UI("10 分钟", "10 min");
+    default:
+        return UI("常亮", "Never");
+    }
+}
 
 static void message(const char *s) {
     notice = s;
@@ -97,8 +118,44 @@ static void switch_language(void) {
     lang_saved = write_setting("language", (unsigned)english, 1);
     update = 1;
 }
+static void load_timeout(void) {
+    unsigned secs, version;
+    timeout_sec = 120;
+    if (read_setting("screen_timeout", &secs, &version) && version == 1)
+        for (unsigned i = 0; i < sizeof delays / sizeof *delays; i++)
+            if (secs == delays[i]) {
+                timeout_sec = secs;
+                break;
+            }
+    timeout_saved = 1;
+}
+static void timeout_open(void) {
+    return_view = view;
+    view = TIMEOUT;
+    update = 1;
+}
+static void timeout_tap(int x, int y) {
+    if (y >= 274 && y <= 335 && x >= 108 && x <= 252) {
+        view = return_view;
+        update = 1;
+        return;
+    }
+    for (int i = 0; i < 6; i++) {
+        int cx = 110 + 140 * (i % 2), cy = 117 + 56 * (i / 2);
+        if (abs(x - cx) > 66 || abs(y - cy) > 26)
+            continue;
+        timeout_sec = delays[i];
+        timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
+        if (timeout_saved)
+            view = return_view;
+        update = 1;
+        break;
+    }
+}
 static int style_dirty;
 static void persist(void) {
+    if (!timeout_saved)
+        timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
     if (!lang_saved)
         lang_saved = write_setting("language", (unsigned)english, 1);
     if (!dirty)
@@ -189,6 +246,7 @@ static int start_reader(const char *home) {
         return 0;
     unsigned a, b;
     load_language();
+    load_timeout();
     if (read_setting("style", &a, &b)) {
         if (a < 5)
             scale = (int)a;
@@ -346,7 +404,9 @@ static void turn(int dirn) {
     }
 }
 static void toggle_menu(void) {
-    if (view == MENU)
+    if (view == TIMEOUT)
+        view = return_view;
+    else if (view == MENU)
         view = TEXT;
     else if (view == TEXT && !locating)
         view = MENU;
@@ -357,6 +417,10 @@ static void toggle_menu(void) {
     update = 1;
 }
 static void tap(int x, int y) {
+    if (view == TIMEOUT) {
+        timeout_tap(x, y);
+        return;
+    }
     if (view == NOTICE) {
         shelf();
         return;
@@ -377,13 +441,15 @@ static void tap(int x, int y) {
             shelf();
             return;
         }
-        if (y >= 277) {
-            if (x < 144)
-                turn(-1);
-            else if (x > 216)
-                turn(1);
-            else if (y >= 290)
+        if (y >= 274) {
+            if (y >= 298 && y <= 341 && x >= 76 && x < 191)
+                timeout_open();
+            else if (y >= 298 && y <= 341 && x >= 194 && x <= 278)
                 quit = 1;
+            else if (y <= 310 && x < 100)
+                turn(-1);
+            else if (y <= 310 && x > 260)
+                turn(1);
             return;
         }
         if (y < 96 || y >= 272)
@@ -445,7 +511,9 @@ static void tap(int x, int y) {
             view = TEXT;
             locate(jump);
             changed();
-        } else
+        } else if (y <= 335 && x >= 50 && x < 182)
+            timeout_open();
+        else if (y <= 335 && x >= 184 && x <= 310)
             toggle_menu();
     }
 }
@@ -492,14 +560,16 @@ static void paint_shelf(void) {
         arrow(350 - left, y, 1, t.muted);
     }
     if (first)
-        arrow(107, 298, -1, t.accent);
+        arrow(80, 285, -1, t.accent);
     if (first + SHOWN < total)
-        arrow(253, 298, 1, t.accent);
+        arrow(280, 285, 1, t.accent);
     snprintf(num, sizeof num, "%d / %d%s", total ? first / SHOWN + 1 : 0,
              (total + SHOWN - 1) / SHOWN, limited ? "+" : "");
     middle(num, 287, 14, 80, t.muted);
-    box(143, 302, 74, 33, 16, t.tile);
-    middle(UI("退出", "Exit"), 318, 16, 70, t.accent);
+    box(91, 299, 98, 36, 18, t.tile);
+    label(UI("息屏时间", "Screen off"), 140, 317, 16, 92, 1, t.accent);
+    box(197, 299, 70, 36, 18, t.tile);
+    label(UI("退出", "Exit"), 232, 317, 16, 62, 1, t.accent);
 }
 static void paint_text(void) {
     if (locating) {
@@ -551,8 +621,30 @@ static void paint_menu(void) {
     snprintf(buf, sizeof buf, "%.1f%%", 100.0 * pages[current] / length);
     middle(buf, 223, 18, 110, t.fg);
     middle(UI("回到开头", "Start over"), 247, 14, 120, t.muted);
-    box(106, 277, 148, 45, 22, t.accent);
-    middle(UI("继续阅读", "Resume"), 299, 19, 134, t.bg);
+    box(67, 274, 111, 43, 21, t.tile);
+    label(UI("息屏时间", "Screen off"), 122, 295, 17, 101, 1, t.accent);
+    box(186, 274, 106, 43, 21, t.accent);
+    label(UI("继续阅读", "Resume"), 239, 295, 17, 96, 1, t.bg);
+}
+static void paint_timeout(void) {
+    middle(UI("自动息屏", "Screen timeout"), 44, 21, 182, t.fg);
+    middle(timeout_saved ? UI("无操作后关闭屏幕", "Turn off after inactivity")
+                         : UI("设置未保存", "Setting not saved"),
+           73, 15, 238, timeout_saved ? t.muted : t.accent);
+    for (int i = 0; i < 6; i++) {
+        int x = 110 + (i % 2) * 140, y = 117 + 56 * (i / 2);
+        int on = delays[i] == timeout_sec;
+        box(x - 64, y - 23, 128, 46, 22, on ? t.accent : t.tile);
+        if (on) {
+            stroke(x - 47, y, x - 43, y + 4, 3, t.bg);
+            stroke(x - 43, y + 4, x - 35, y - 5, 3, t.bg);
+        }
+        label(duration_name(delays[i]), x + (on ? 7 : 0), y, 18, on ? 89 : 114, 1,
+              on ? t.bg : t.fg);
+    }
+    middle(UI("短按电源键唤醒", "Press Power to wake"), 269, 15, 232, t.muted);
+    box(122, 288, 116, 40, 20, t.tile);
+    middle(UI("返回", "Back"), 308, 17, 108, t.accent);
 }
 static void paint(void) {
     t = themes[theme];
@@ -563,6 +655,8 @@ static void paint(void) {
         paint_text();
     else if (view == MENU)
         paint_menu();
+    else if (view == TIMEOUT)
+        paint_timeout();
     else {
         middle(notice, 162, 20, 310, t.fg);
         middle(UI("轻触返回", "Tap to return"), 205, 17, 210, t.accent);

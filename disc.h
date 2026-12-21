@@ -10,13 +10,13 @@
 #include "evdev.h"
 static volatile sig_atomic_t stopping;
 static lv_color_t frame[360 * 360];
-static int asleep, touch_down;
-static unsigned light = 60;
+
 static uint32_t now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint32_t)ts.tv_sec * 1000u + (uint32_t)ts.tv_nsec / 1000000u;
 }
+#include "screen.h"
 static void on_stop(int signum) {
     (void)signum;
     stopping = 1;
@@ -40,12 +40,14 @@ static int find_touch(void) {
 }
 static void touch_read(lv_indev_drv_t *d, lv_indev_data_t *data) {
     data->continue_reading = evdev_read(d, data);
+    if (!accept_touch(data->state == LV_INDEV_STATE_PRESSED))
+        data->state = LV_INDEV_STATE_RELEASED;
 }
 static void touch_event(lv_event_t *ev) {
     static lv_point_t start;
     lv_point_t pt;
     lv_indev_t *dev = lv_indev_get_act();
-    if (!dev || asleep)
+    if (!dev || asleep || wake_guard)
         return;
     lv_indev_get_point(dev, &pt);
     lv_event_code_t code = lv_event_get_code(ev);
@@ -57,65 +59,36 @@ static void touch_event(lv_event_t *ev) {
         touch_down = 0;
     if (code == LV_EVENT_RELEASED && touch_down) {
         touch_down = 0;
+        activity();
         int dx = pt.x - start.x, dy = pt.y - start.y;
         if (abs(dx) > 44 && abs(dx) > abs(dy))
             turn(dx < 0 ? 1 : -1);
         else if (abs(dx) < 36 && abs(dy) < 36)
             tap(start.x, start.y);
+        activity();
     }
 }
-static void wake_screen(void) {
-    if (!asleep)
-        return;
-    if (disc_hw_screen_set(light) == 0) {
-        disc_hw_touch_set_awake(1);
-        asleep = 0;
-        update = 1;
-        touch_down = 0;
-    }
-}
-static void power(void) {
-    if (asleep) {
-        wake_screen();
-        return;
-    }
-    persist();
-    unsigned n = 0;
-    if (!disc_hw_backlight_get(&n) && n > 0 && n <= 100)
-        light = n;
-    if (!disc_hw_touch_set_awake(0)) {
-        if (!disc_hw_screen_set(0))
-            asleep = 1;
-        else
-            disc_hw_touch_set_awake(1);
-    }
-}
-static void keys(int fd) {
+static int keys(int fd) {
     if (fd < 0)
-        return;
+        return 0;
     for (int i = 0; i < 24; i++) {
         unsigned code;
         int v;
-        if (disc_hw_keys_read(fd, &code, &v) != 1)
-            break;
-        if (v != 1)
-            continue;
-        disc_hw_key key = disc_hw_key_from_code(code);
-        if (key == DISC_HW_KEY_POWER)
-            power();
-        else if (!asleep) {
-            if (key == DISC_HW_KEY_VOLUME_UP)
-                turn(-1);
-            if (key == DISC_HW_KEY_VOLUME_DOWN)
-                turn(1);
-            if (key == DISC_HW_KEY_PLAY)
-                toggle_menu();
+        int rc = disc_hw_keys_read(fd, &code, &v);
+        if (rc != 1) {
+            if (rc == 0 || rc == -EAGAIN || rc == -EINTR)
+                return 1;
+            if (asleep)
+                wake_screen();
+            return 0;
         }
+        handle_key(disc_hw_key_from_code(code), v);
     }
+    return 1;
 }
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "--help")) {
-        puts("Inkdisc 1.1 | TXT reader | /tmp/sdcard/Books");
+        puts("Inkdisc 1.2 | TXT reader | /tmp/sdcard/Books");
         return 0;
     }
     char path[CAP], home[CAP];
@@ -180,18 +153,24 @@ int main(int argc, char **argv) {
     lv_obj_add_event_cb(canvas, touch_event, LV_EVENT_ALL, NULL);
     key = disc_hw_keys_open();
     uint32_t prev = now_ms();
+    activity();
     while (!quit && !stopping && fbdev_is_ready()) {
         uint32_t now = now_ms(), dt = now - prev;
         prev = now;
         lv_tick_inc(dt);
-        keys(key);
+        int key_available = keys(key);
         if (!asleep) {
+            int loading = locating;
             tick(dt > 5000 ? 5000 : (int)dt);
             if (update) {
                 paint();
                 lv_obj_invalidate(canvas);
             }
             lv_timer_handler();
+            if (loading && !locating)
+                activity();
+            if (!stopping)
+                check_idle(key_available);
         }
         usleep(asleep ? 45000 : (book && used && pages[used - 1] < length) ? 3000 : 11000);
     }

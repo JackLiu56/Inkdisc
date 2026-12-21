@@ -1,7 +1,7 @@
-Inkdisc 1.1 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.2 | Offline TXT reader for SNOWSKY DISC
 
-Upgrade from 1.0
-Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the launcher icon.
+Upgrade from 1.0 or 1.1
+Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
 
 First installation
 Copy apps and Books to the TF card root. In the DISC file browser, open apps/inkdisc/app.json and confirm installation. Launch 墨页. The app requires DISC firmware with third-party app support and the system Chinese font or a compatible font.ttf in the app folder.
@@ -10,5 +10,10 @@ Tap English at the top right of the library or reading menu. Tap 中文 to switc
 
 Reading
 Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. The app doesn't play audio.
+
+Screen off
+Open Screen off in the library or reading menu. Choose 30 seconds, 1, 2, 5 or 10 minutes, or Never. The default is 2 minutes. Press Power briefly to wake the screen. The setting applies only inside Inkdisc.
+
+See User-Guide.txt for full instructions and troubleshooting. The included sample is Books/Please-Hold.txt.
 
 Keep your card writable to save progress. Supported files include UTF-8, UTF-16 with BOM and common GBK text up to 12 MiB. Large books may take time to paginate. Tested on the desktop with simulated input, not on a physical DISC.
