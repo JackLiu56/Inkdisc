@@ -11,6 +11,7 @@ void motion_retry(void);
 int motion_unsaved(void);
 void motion_reset(void);
 void motion_turn(int direction);
+void motion_folder(int direction);
 void motion_preview(void);
 int motion_frame(uint32_t now);
 int motion_busy(void);

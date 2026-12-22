@@ -266,7 +266,7 @@ void check_music(void) {
     assert(view == SONGS && ntracks == 5);
     render("songs.raw");
     turn(1);
-    assert(offset_song == 4);
+    assert(offset_song == 1); /* The final four of five entries fill the window. */
     turn(-1);
     assert(offset_song == 0);
     tap(140, 162);
@@ -468,6 +468,7 @@ void check_music(void) {
     render("music-en.raw");
     tap(229, 45);
     render("songs-en.raw");
+    check_song_scroll();
     tap(229, 45);
     english = 0;
     theme = 0;

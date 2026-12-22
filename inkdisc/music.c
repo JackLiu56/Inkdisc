@@ -1,3 +1,4 @@
+#include "browser.h"
 #include "button.h"
 #include <time.h>
 #include "music.h"
@@ -87,6 +88,7 @@ TEST_LINK int song_file(const char *name) {
 #endif
 }
 static void browse_songs(void) {
+    browser_reset();
     view = SONGS;
     update = 1;
     browser_warning = NULL;
@@ -139,8 +141,8 @@ static void browse_songs(void) {
     ntracks = sizeof examples / sizeof *examples;
 #endif
     qsort(tracks, ntracks, sizeof *tracks, cmp_entry);
-    if (offset_song >= ntracks)
-        offset_song = 0;
+    if (offset_song > browser_limit(ntracks))
+        offset_song = browser_limit(ntracks);
 }
 void music_open(void) {
     music_origin = view;
@@ -151,11 +153,7 @@ void music_open(void) {
     update = 1;
 }
 void song_page(int step) {
-    int next = offset_song + step * SHOWN;
-    if (next >= 0 && next < ntracks) {
-        offset_song = next;
-        update = 1;
-    }
+    browser_step(&offset_song, ntracks, step);
 }
 void play_index(int index) {
     if (index < 0 || index >= list_count)
@@ -175,8 +173,7 @@ static void choose_song(int k) {
         return;
     }
     if (tracks[k].folder) {
-        strcpy(music_dir, path);
-        offset_song = 0;
+        browser_enter(music_dir, path, &offset_song);
         browse_songs();
         return;
     }
@@ -274,15 +271,12 @@ void song_tap(int x, int y) {
         return;
     }
     if (view == SONGS) {
-        if (y >= 96 && y < 272)
-            choose_song(offset_song + (y - 96) / 44);
-        else if (y >= 272 && y < 307)
+        if (y >= LIST_TOP && y < LIST_BOTTOM)
+            choose_song(offset_song + (y - LIST_TOP) / LIST_ROW);
+        else if (y >= LIST_BOTTOM && y < 305)
             song_page(x < 127 ? -1 : x > 233 ? 1 : 0);
-        else if (y >= 307 && y <= 349 && x > 100 && x < 260) {
-            char *p = strrchr(music_dir, '/');
-            if (p && p >= music_dir + strlen(ROOT))
-                *p = 0;
-            offset_song = 0;
+        else if (y >= 305 && y <= 349 && x > 100 && x < 260) {
+            browser_parent(music_dir, &offset_song);
             browse_songs();
         }
         return;
@@ -329,45 +323,19 @@ void music_header(const char *right) {
     label(right, 229, 45, 16, 81, 1, t.accent);
 }
 void paint_songs(void) {
-    music_header(playlist ? UI("播放页", "Player") : UI("刷新", "Refresh"));
     const char *folder = strrchr(music_dir, '/');
-    middle(browser_warning            ? browser_warning
-           : !strcmp(music_dir, ROOT) ? UI("存储卡", "Memory card")
-           : folder                   ? folder + 1
-                                      : music_dir,
-           80, 18, 232, t.fg);
+    const char *caption = browser_warning ? browser_warning :
+                          !strcmp(music_dir, ROOT) ? UI("存储卡", "Memory card") :
+                          folder ? folder + 1 : music_dir;
+    const char *playing = playlist && position_song >= 0 && position_song < list_count &&
+                          !strcmp(music_dir, album_dir) ? playlist[position_song].name : NULL;
+    browser_draw(tracks, ntracks, &offset_song, truncated_list, caption, playing);
+    music_header(playlist ? UI("播放页", "Player") : UI("刷新", "Refresh"));
     if (!ntracks) {
         music_note(180, 139, t.accent);
         middle(UI("没有找到歌曲", "No tracks here"), 180, 21, 280, t.fg);
         middle("MP3  /  FLAC  /  WAV", 214, 15, 260, t.muted);
         middle(UI("将歌曲放入 Music 文件夹", "Add songs to Music"), 243, 16, 256, t.muted);
-    }
-    for (int i = 0; i < SHOWN && offset_song + i < ntracks; i++) {
-        int y = 118 + i * 44, left = (i == 0 || i == 3) ? 52 : 34;
-        Entry *e = &tracks[offset_song + i];
-        button_area(left - 6, y - 20, 372 - 2 * left, 40);
-        if (i)
-            box(58, y - 22, 244, 1, 0, t.rule);
-        if (e->folder) {
-            box(left, y - 8, 12, 5, 2, t.accent);
-            box(left, y - 5, 21, 14, 2, t.accent);
-        } else
-            music_note(left + 10, y, t.accent);
-        int on = playlist && !strcmp(music_dir, album_dir) &&
-                 !strcmp(e->name, playlist[position_song].name);
-        label(e->name, left + 32, y, 18, 360 - 2 * left - 43, 0, on ? t.accent : t.fg);
-    }
-    char s[52];
-    snprintf(s, sizeof s, "%d / %d%s", ntracks ? offset_song / SHOWN + 1 : 0,
-             (ntracks + SHOWN - 1) / SHOWN, truncated_list ? "+" : "");
-    middle(s, 287, 15, 110, t.muted);
-    if (offset_song) {
-        button_area(70, 272, 32, 26);
-        arrow(86, 285, -1, t.accent);
-    }
-    if (offset_song + SHOWN < ntracks) {
-        button_area(258, 272, 32, 26);
-        arrow(274, 285, 1, t.accent);
     }
     button_box(120, 305, 120, 35, 17, t.tile);
     middle(!strcmp(music_dir, ROOT) ? UI("刷新", "Refresh") : UI("上级目录", "Up"), 322, 16, 108,

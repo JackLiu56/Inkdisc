@@ -20,6 +20,8 @@ void render(const char *path);
 void check_music(void);
 void check_jump(void);
 void check_motion(void);
+void check_browser(void);
+void check_song_scroll(void);
 void check_audio(void);
 void check_migration(void);
 

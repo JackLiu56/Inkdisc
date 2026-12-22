@@ -14,6 +14,7 @@ The TF card layout is written to `inkdisc/build/tfcard/`. The Makefile reads VER
 
 | Files | Responsibility |
 | --- | --- |
+| browser.c | Shared book and music list gestures, row rendering and folder history |
 | button.c | Touch targets, cancellation, press feedback and player key pulses |
 | animation.c | Frame timing, transition composition and saved motion options |
 | main.c, disc.c | Entry point, hardware, event loop and shutdown |
@@ -38,10 +39,16 @@ The compositor holds two extra 360 × 360 32-bit snapshots (1,036,800 bytes tota
 
 Settings use a separate data/motion file. Bits 0 and 1 enable button and menu feedback, bits 2–3 select the page effect and bits 4–5 select speed. The second field is the format version. Invalid or absent settings use defaults.
 
+## Folder lists
+
+The list owns touches that start inside its four-row viewport. A drag cancels the pending tap. On release, elapsed time drives deceleration and alignment to the nearest 44-pixel row. Turning off Menus skips both animations. Six cached strips store the icons and labels, using about 185 KiB for pixels. Parent positions are kept separately for the two lists until the app closes.
+
 ## Desktop checks
 
 Use a disposable copy of the source on Windows. Run `inkdisc\tests\run.cmd` from an x64 Visual Studio Developer Command Prompt. Set SDK_ROOT to the SDK directory, put the x64 freetype.dll directory on PATH, and install Microsoft YaHei. The tests use simulated hardware and the production pagination, storage and PCM code. They write temporary files and 360 × 360 BGRA captures in the test directory.
 
 Set the optional INK_CAPTURE environment variable to an output path before running the host suite to record the motion test as raw 360 × 360 BGRA frames at a simulated 30 fps. This is a visual preview. Use the device for performance measurements.
+
+Set INK_BROWSER_CAPTURE to a file path to record the folder test in the same format. The test also writes gesture.csv with the input and scroll state. On the device, try a long folder while listening, stop a flick with a tap, open a folder and go back. Confirm the position and current track.
 
 For a device check, open a large TXT file and jump while pagination is running. Cancel another request, reopen the book and verify the location. Repeat after changing the text size. Check the playback keys, sleep and wake while music plays.

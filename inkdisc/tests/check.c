@@ -352,6 +352,7 @@ int main(void) {
     strcpy(dir, ROOT "/Books");
     english = 0;
     check_settings();
+    check_browser();
     assert(write_setting("screen_timeout", 42, 1));
     load_timeout();
     assert(timeout_sec == 120);

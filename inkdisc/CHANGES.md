@@ -1,3 +1,11 @@
+# Inkdisc 1.8.0
+
+- Scroll vertically in the book and music lists. Flick for momentum and tap to stop without opening a file. Rows snap into place when scrolling ends.
+- Keep controls in place and show a scrollbar and item range. Move up or down four rows with the arrows. Keep the last four items visible at the end of a long list.
+- Slide into folders and restore the previous position on return. Turn off Menus for direct dragging without inertia or animated transitions.
+- Keep horizontal page turns in books and preserve the playback queue while browsing.
+- Add desktop tests for gestures, navigation, large folders and playback during scrolling.
+
 # Inkdisc 1.7.0
 
 - Add press and release feedback across the library, reader, keypad, settings and player. Slide off a button to cancel.

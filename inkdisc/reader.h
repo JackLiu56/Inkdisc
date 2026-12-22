@@ -32,6 +32,8 @@ void paint(void);
 void tick(int elapsed);
 void finish(void);
 #ifdef INK_TEST
+extern Entry *items;
+extern void (*shelf_fixture)(void);
 extern int total, first, limited;
 extern char dir[CAP], bookid[64], title[256];
 extern Byte *book;

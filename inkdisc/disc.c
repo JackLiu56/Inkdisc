@@ -1,3 +1,4 @@
+#include "browser.h"
 #include "animation.h"
 #include "button.h"
 #include "disc.h"
@@ -70,12 +71,14 @@ static void touch_event(lv_event_t *ev) {
         }
         start = pt;
         touch_down = 1;
+        if (browser_down(pt.x, pt.y, now_ms()))
+            return;
         if (!brightness_begin(pt.x, pt.y) && !scrub_begin(pt.x, pt.y))
             button_down(pt.x, pt.y, now_ms());
         else
             button_cancel();
     }
-    if (code == LV_EVENT_PRESSING && touch_down)
+    if (code == LV_EVENT_PRESSING && touch_down && !browser_move(pt.x, pt.y, now_ms()))
         button_move(pt.x, pt.y, now_ms());
     if (code == LV_EVENT_PRESSING && touch_down && brightness_drag)
         brightness_move(pt.x);
@@ -84,6 +87,8 @@ static void touch_event(lv_event_t *ev) {
         update = 1;
     }
     if (code == LV_EVENT_PRESS_LOST) {
+        browser_reset();
+        update = 1;
         button_cancel();
         brightness_end();
         scrub_end(0, 0);
@@ -92,6 +97,8 @@ static void touch_event(lv_event_t *ev) {
     if (code == LV_EVENT_RELEASED && touch_down) {
         touch_down = 0;
         activity();
+        if (browser_up(pt.x, pt.y, now_ms()))
+            return;
         if (brightness_drag) {
             brightness_move(pt.x);
             brightness_end();
@@ -103,7 +110,7 @@ static void touch_event(lv_event_t *ev) {
         }
         int dx = pt.x - start.x, dy = pt.y - start.y;
         button_up(pt.x, pt.y, abs(dx) < 36 && abs(dy) < 36, now_ms());
-        if (abs(dx) > 44 && abs(dx) > abs(dy))
+        if (view == TEXT && abs(dx) > 44 && abs(dx) > abs(dy))
             turn(dx < 0 ? 1 : -1);
         activity();
     }

@@ -1,3 +1,4 @@
+#include "browser.h"
 #include "animation.h"
 #include "button.h"
 #include "reader.h"
@@ -12,7 +13,10 @@
 #include "audio.h"
 #include "gain_check.h"
 
-static Entry *items;
+TEST_LINK Entry *items;
+#ifdef INK_TEST
+void (*shelf_fixture)(void);
+#endif
 TEST_LINK int total, first, limited;
 TEST_LINK char dir[CAP] = ROOT, bookid[64], title[256];
 TEST_LINK Byte *book;
@@ -135,6 +139,7 @@ int cmp_entry(const void *a, const void *b) {
     return u->folder != v->folder ? v->folder - u->folder : strcmp(u->name, v->name);
 }
 TEST_LINK void shelf(void) {
+    browser_reset();
     close_book();
     view = SHELF;
     update = 1;
@@ -174,6 +179,7 @@ TEST_LINK void shelf(void) {
     }
     closedir(d);
 #else
+    memset(items, 0, 4 * sizeof *items);
     strcpy(items[0].name, "海边的旧唱片店.txt");
     strcpy(items[1].name, "瓦尔登湖.txt");
     strcpy(items[2].name, "月光下的信.txt");
@@ -182,8 +188,12 @@ TEST_LINK void shelf(void) {
 #endif
     if (total > 1)
         qsort(items, total, sizeof *items, cmp_entry);
-    if (first >= total)
-        first = 0;
+#ifdef INK_TEST
+    if (shelf_fixture)
+        shelf_fixture();
+#endif
+    if (first > browser_limit(total))
+        first = browser_limit(total);
 }
 int start_reader(const char *home) {
     items = (Entry *)calloc(LIMIT, sizeof *items);
@@ -353,11 +363,7 @@ int reader_jump(Pos page) {
 void turn(int dirn) {
     if (view == SONGS) { song_page(dirn); return; }
     if (view == SHELF) {
-        int f = first + dirn * SHOWN;
-        if (f >= 0 && f < total) {
-            first = f;
-            update = 1;
-        }
+        browser_step(&first, total, dirn);
     } else if (view == TEXT && !locating) {
         if (dirn < 0 && current) {
             motion_turn(-1);
@@ -392,7 +398,7 @@ void tap(int x, int y) {
         return;
     }
     if (view == PLAYER || view == SONGS || view == SOUND || view == FILTERS || view == GAIN) { song_tap(x, y); return; }
-    if ((view == SHELF && y >= 269 && y < 299 && x >= 126 && x <= 234) ||
+    if ((view == SHELF && y >= LIST_BOTTOM && y < 301 && x >= 126 && x <= 234) ||
         (view == MENU && y >= 269 && y <= 324 && x >= 144 && x <= 219)) {
         music_open();
         return;
@@ -416,16 +422,11 @@ void tap(int x, int y) {
     }
     if (view == SHELF) {
         if (y < 70 && x >= 75 && x <= 176 && y >= 16) {
-            if (strcmp(dir, ROOT)) {
-                char *p = strrchr(dir, '/');
-                if (p && p >= dir + strlen(ROOT))
-                    *p = 0;
-            }
-            first = 0;
+            browser_parent(dir, &first);
             shelf();
             return;
         }
-        if (y >= 274) {
+        if (y >= LIST_BOTTOM) {
             if (y >= 298 && y <= 341 && x >= 76 && x < 191)
                 settings_open();
             else if (y >= 298 && y <= 341 && x >= 194 && x <= 278)
@@ -436,9 +437,9 @@ void tap(int x, int y) {
                 turn(1);
             return;
         }
-        if (y < 96 || y >= 272)
+        if (y < LIST_TOP || y >= LIST_BOTTOM)
             return;
-        int k = first + (y - 96) / 44;
+        int k = first + (y - LIST_TOP) / LIST_ROW;
         if (k >= total)
             return;
         char path[CAP];
@@ -447,8 +448,7 @@ void tap(int x, int y) {
             return;
         }
         if (items[k].folder) {
-            strcpy(dir, path);
-            first = 0;
+            browser_enter(dir, path, &first);
             shelf();
         } else
             open_book(path, items[k].name);
@@ -515,55 +515,24 @@ void header(const char *left) {
 static void paint_shelf(void) {
     int top = !strcmp(dir, ROOT);
     const char *folder = strrchr(dir, '/');
-    char num[48];
-    header(top ? UI("刷新", "Refresh") : UI("‹ 上级", "‹ Up"));
     const char *caption = top                           ? UI("存储卡", "Memory card")
                           : !strcmp(dir, ROOT "/Books") ? UI("我的书架", "Library")
                           : folder                      ? folder + 1
                                                         : dir;
-    label(lang_saved ? caption : UI("语言未保存", "Language not saved"), 147, 80, 19, 166, 1, t.fg);
+    browser_draw(items, total, &first, limited,
+                 lang_saved ? caption : UI("语言未保存", "Language not saved"), NULL);
+    header(top ? UI("刷新", "Refresh") : UI("‹ 上级", "‹ Up"));
     if (!total) {
         book_icon(180, 136, 65, t.accent, t.bg);
         middle(UI("书架还是空的", "No books here"), 197, 22, 300, t.fg);
         middle(UI("将 TXT 放入 Books 文件夹", "Add TXT files to Books"), 234, 16, 300, t.muted);
         middle(UI("轻触顶部返回或刷新", "Tap Up or Refresh above"), 261, 15, 250, t.muted);
     }
-    for (int i = 0; i < SHOWN && first + i < total; i++) {
-        int y = 118 + i * 44;
-        Entry *e = &items[first + i];
-        int left = (i == 0 || i == 3) ? 53 : 33;
-        button_area(left - 6, y - 20, 372 - 2 * left, 40);
-        if (i)
-            box(57, y - 22, 246, 1, 0, t.rule);
-        if (e->folder) {
-            box(left, y - 8, 13, 6, 2, t.accent);
-            box(left, y - 5, 23, 14, 2, t.accent);
-        } else
-            book_icon(left + 11, y, 22, t.accent, t.bg);
-        char name[256];
-        strcpy(name, e->name);
-        char *p = strrchr(name, '.');
-        if (!e->folder && p)
-            *p = 0;
-        label(name, left + 35, y, 19, 360 - 2 * left - 56, 0, t.fg);
-        arrow(350 - left, y, 1, t.muted);
-    }
-    if (first) {
-        button_area(64, 272, 32, 26);
-        arrow(80, 285, -1, t.accent);
-    }
-    if (first + SHOWN < total) {
-        button_area(264, 272, 32, 26);
-        arrow(280, 285, 1, t.accent);
-    }
-    snprintf(num, sizeof num, "%d / %d%s", total ? first / SHOWN + 1 : 0,
-             (total + SHOWN - 1) / SHOWN, limited ? "+" : "");
-    label(num, 263, 80, 14, 75, 1, t.muted);
-    music_button(180, 281, 100, 31);
-    button_box(91, 299, 98, 36, 18, t.tile);
-    label(UI("设置", "Settings"), 140, 317, 16, 92, 1, t.accent);
-    button_box(197, 299, 70, 36, 18, t.tile);
-    label(UI("退出", "Exit"), 232, 317, 16, 62, 1, t.accent);
+    music_button(180, 285, 98, 30);
+    button_box(91, 302, 98, 34, 17, t.tile);
+    label(UI("设置", "Settings"), 140, 319, 16, 92, 1, t.accent);
+    button_box(197, 302, 70, 34, 17, t.tile);
+    label(UI("退出", "Exit"), 232, 319, 16, 62, 1, t.accent);
 }
 static void paint_text(void) {
     if (locating) {

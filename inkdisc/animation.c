@@ -1,3 +1,4 @@
+#include "browser.h"
 #include "animation.h"
 #include "button.h"
 #include "reader.h"
@@ -28,12 +29,14 @@ int motion_unsaved(void) { return unsaved; }
 static Color previous[360 * 360], clean[360 * 360];
 enum { MENU_UP = 4, MENU_DOWN };
 static enum View shown;
+static int folder_direction;
 static int valid, pending, preview, effect, direction, demo, navigating;
 static uint32_t start, duration, last;
 static const unsigned times[] = {120, 180, 250};
 
 void motion_reset(void) {
-    valid = pending = preview = effect = 0;
+    browser_reset();
+    valid = pending = preview = effect = folder_direction = 0;
     button_cancel();
     update = 1;
 }
@@ -49,6 +52,10 @@ int motion_skip_menu(void) {
 void motion_turn(int dir) {
     /* Consecutive turns update the real page immediately, without an animation queue. */
     pending = (pending || effect) ? 2 : dir;
+}
+void motion_folder(int dir) {
+    folder_direction = dir;
+    update = 1;
 }
 void motion_preview(void) { preview = 1; }
 
@@ -118,12 +125,15 @@ static int depth(enum View v) {
 }
 static void begin(uint32_t now) {
     int change = valid && view != shown;
-    navigating = change;
+    navigating = change || folder_direction;
     int interrupted = effect != 0;
     effect = 0;
     demo = preview && view == PAGE_STYLE && !change;
     direction = 1;
-    if (demo)
+    if (folder_direction && valid && !change && motion.menus && !interrupted) {
+        direction = folder_direction;
+        effect = PAGE_SLIDE;
+    } else if (demo)
         effect = motion.page;
     else if (change && motion.menus && !locating && !interrupted && view != NOTICE) {
         direction = depth(view) >= depth(shown) ? 1 : -1;
@@ -140,15 +150,16 @@ static void begin(uint32_t now) {
     }
     if (change || effect)
         button_cancel();
-    pending = preview = 0;
+    pending = preview = folder_direction = 0;
 }
 
 int motion_frame(uint32_t now) {
+    browser_tick(now);
     int redraw = update || !valid;
     if (redraw) {
         /* Battery and player updates may arrive mid-transition. Refresh the destination
            without restarting the clock or reusing a partially composited source. */
-        if (!valid || shown != view || pending || preview)
+        if (!valid || shown != view || pending || preview || folder_direction)
             begin(now);
         paint();
         memcpy(clean, image, sizeof clean);

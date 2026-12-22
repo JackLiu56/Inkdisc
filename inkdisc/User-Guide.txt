@@ -1,4 +1,4 @@
-INKDISC 1.7.0
+INKDISC 1.8.0
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
@@ -20,7 +20,7 @@ You can also browse other folders with Up. Use wired headphones. Start
 with the headphones off your ears and raise the level gradually.
 
 1. Tap Music in the library or reading menu. Select a folder or track.
-   Swipe left or right to browse more files. The list shows up to 4,096
+   Drag up or down to browse more files. The list shows up to 4,096
    visible folders and tracks per directory.
 2. Tap a track to play it. By default it plays the rest of that folder in
    filename order and stops after the last song. Prev and Next wrap
@@ -100,7 +100,9 @@ ANIMATIONS
 
 Open Settings > Animations from the library or reading menu.
 Buttons controls press feedback. Press a button and slide away before
-releasing to cancel. Menus controls transitions between screens.
+releasing to cancel. Menus controls transitions between screens and
+folders. With Menus off, lists follow your finger and align immediately
+on release without coasting.
 In Page turn, tap Off, Slide, Cover or Fade. The card above the choices
 previews each selection without moving your place in the book.
 Speed sets the duration of menu and page transitions. Fast takes 120 ms,
@@ -177,10 +179,15 @@ This edition includes one English story, Please Hold.
 Tap a title to read it or a folder to open it. Tap Up at the top left
 to go up one level. At the card root, that button changes to Refresh.
 
-Each screen shows up to four items. Use the arrows, swipe horizontally
-or use a volume key when music is stopped. A plus sign after the
-page count means the folder exceeds the display limit of 4,096 visible
-folders and TXT files. Split the contents into smaller folders.
+The library and music list show up to four items at a time. Drag up
+or down to scroll. Flick to move farther. Tap a moving list to stop it
+without opening a file. When you lift your finger, the list settles on
+whole rows. Tap an arrow to move four rows or use the volume keys when
+music is stopped. Returning to a parent folder restores your position.
+
+The range at the top shows which items are in view. A plus sign after
+the total means the folder exceeds the limit of 4,096 visible entries.
+Split the contents into smaller folders to see all entries.
 
 Tap Exit at the bottom of the library to return to the player. On
 supported firmware, holding Power for about three seconds also exits.
