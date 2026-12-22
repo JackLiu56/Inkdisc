@@ -1,4 +1,4 @@
-Inkdisc 1.6.0 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.7.0 | Offline TXT reader for SNOWSKY DISC
 
 Upgrade from a previous version
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
@@ -21,6 +21,9 @@ Sound > Gain keeps the volume number fixed. Lower the volume before selecting Hi
 
 Battery
 The battery icon shows a percentage, a green lightning bolt while charging, a red warning at 15% or below when discharging, or -- if unavailable. Updates pause when the screen is off.
+
+Animations
+Open Settings > Animations. Choose Buttons or Menus to toggle each effect. Open Page turn to preview Slide, Cover or Fade, or select Off. Speed adjusts menu and page transitions. The defaults are Cover and Normal.
 
 Settings
 Tap Settings in the library or reading menu. About shows the installed version.

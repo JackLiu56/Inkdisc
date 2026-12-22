@@ -1,3 +1,5 @@
+#include "animation.h"
+#include "button.h"
 #include "screen.h"
 #include "settings.h"
 #include "reader.h"
@@ -60,6 +62,7 @@ static void sleep_screen(void) {
         return;
     }
     touch_down = 0;
+    motion_reset();
     asleep = 1;
 }
 TEST_LINK void power(void) {
@@ -78,6 +81,12 @@ void handle_key(disc_hw_key key, int value) {
     if (value != 1 && value != 2)
         return;
     int listening = audio_live(audio_state());
+    if (!asleep && view == PLAYER && value == 1) {
+        if (key == DISC_HW_KEY_PLAY)
+            button_pulse(180, 190, now_ms());
+        if (key == DISC_HW_KEY_VOLUME_DOWN || key == DISC_HW_KEY_VOLUME_UP)
+            button_pulse(key == DISC_HW_KEY_VOLUME_DOWN ? 82 : 278, 246, now_ms());
+    }
     if (value == 2 && (listening || (!asleep && view == PLAYER)) &&
         (key == DISC_HW_KEY_VOLUME_UP || key == DISC_HW_KEY_VOLUME_DOWN)) {
         if (!asleep)

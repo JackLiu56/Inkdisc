@@ -1,3 +1,4 @@
+#include "button.h"
 #include "player_ui.h"
 #include "music.h"
 #include "engine.h"
@@ -37,7 +38,7 @@ TEST_LINK const char *filter_name(int f) {
     }
 }
 static void pill(int x, int y, int w, int h, const char *txt, int px, int active) {
-    box(x - w / 2, y - h / 2, w, h, h / 2, active ? t.accent : t.tile);
+    button_box(x - w / 2, y - h / 2, w, h, h / 2, active ? t.accent : t.tile);
     label(txt, x, y, px, w - 10, 1, active ? t.bg : t.accent);
 }
 void sound_tap(int x, int y) {
@@ -134,11 +135,12 @@ void paint_sound(void) {
                            filter_name(f), high_gain ? UI("高增益", "High") : UI("低增益", "Low")};
     for (int i = 0; i < 4; i++) {
         int cy = 81 + i * 47;
-        box(52, cy - 20, 256, 40, 20, t.tile);
+        button_box(52, cy - 20, 256, 40, 20, t.tile);
         label(left[i], 71, cy, 17, 84, 0, t.fg);
         label(right[i], 219, cy, 16, 128, 1, t.accent);
         arrow(289, cy, 1, t.accent);
     }
+    button_area(69, 247, 222, 26);
     middle(UI("恢复 DAC 默认设置", "Reset DAC defaults"), 260, 16, 209, t.accent);
     if (!audio_saved)
         middle(UI("未保存", "Not saved"), 278, 14, 185, t.fg);

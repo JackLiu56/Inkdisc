@@ -1,3 +1,11 @@
+# Inkdisc 1.7.0
+
+- Add press and release feedback across the library, reader, keypad, settings and player. Slide off a button to cancel.
+- Add Cover, Slide, Fade and Off for page turns. Preview the effect in Settings > Animations > Page turn.
+- Configure button feedback and menu transitions independently. Choose Fast, Normal or Slow for menu and page transitions.
+- Keep rapid page turns responsive by skipping intermediate frames. Reuse rendered pages during transitions.
+- Add desktop tests for animation timing, touch cancellation, saved preferences and playback controls during transitions.
+
 # Inkdisc 1.6.0
 
 - Replace Start over with Go to in the reading menu. Enter a page number, or tap First for page 1. The two ten-percent shortcuts stay in place.

@@ -1,3 +1,4 @@
+#include "button.h"
 #include "page_jump.h"
 #include "reader.h"
 #include "paint.h"
@@ -78,7 +79,7 @@ void jump_paint(void) {
     for (int i = 0; i < 12; ++i) {
         int x = FIRST_X + DX * (i % 3), y = FIRST_Y + DY * (i / 3);
         Color ink = waiting ? t.muted : i == 9 || i == 11 ? t.accent : t.fg;
-        box(x - 39, y - 20, 78, 40, 19, t.tile);
+        button_box(x - 39, y - 20, 78, 40, 19, t.tile);
         if (i == 11) {
             stroke(x - 13, y, x - 5, y - 8, 2, ink);
             stroke(x - 13, y, x - 5, y + 8, 2, ink);
@@ -95,8 +96,8 @@ void jump_paint(void) {
         }
     }
     int ready = number && !bad && !waiting;
-    box(87, 290, 89, 40, 20, t.tile);
-    box(184, 290, 89, 40, 20, ready ? t.accent : t.tile);
+    button_box(87, 290, 89, 40, 20, t.tile);
+    button_box(184, 290, 89, 40, 20, ready ? t.accent : t.tile);
     label(UI("取消", "Cancel"), 132, 310, 17, 80, 1, t.accent);
     label(UI("跳转", "Go"), 228, 310, 17, 80, 1, ready ? t.bg : t.muted);
 }

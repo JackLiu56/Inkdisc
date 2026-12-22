@@ -1,4 +1,6 @@
 #include "test_common.h"
+#include "animation.h"
+#include "button.h"
 /* Inject deterministic stereo frames into the same decoder queue and consumer
  * used on DISC. A skipped or duplicated sample fails the counter checks. */
 static int reads, writes, failure, read_mode, drains, level_seen, opens, closes, expected,
@@ -408,6 +410,13 @@ void check_music(void) {
     assert(view == MENU);
     tap(180, 245);
     assert(view == PAGE_JUMP && audio_live(audio_state()));
+    motion_reset();
+    motion_frame(1000);
+    button_down(92, 121, 1010);
+    motion_frame(1070);
+    button_up(92, 121, 1, 1080);
+    motion_frame(1090);
+    assert(view == PAGE_JUMP && current == 1);
     int old_pause = pause_track;
     handle_key(DISC_HW_KEY_PLAY, 1);
     assert(view == PAGE_JUMP && pause_track != old_pause);
@@ -418,8 +427,18 @@ void check_music(void) {
     assert(view == TEXT && current == 1);
     handle_key(DISC_HW_KEY_VOLUME_UP, 1);
     assert(current == 1 && volume_step == 49);
+    motion_reset();
+    motion_frame(1200);
     tap(291, 160);
     assert(current == 2);
+    motion_frame(1220);
+    assert(motion_busy());
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    assert(pause_track != old_pause);
+    motion_frame(1300);
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    motion_frame(1450);
+    assert(!motion_busy() && current == 2 && pause_track == old_pause);
     tap(51, 160);
     assert(current == 1);
     activity();

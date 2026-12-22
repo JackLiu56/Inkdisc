@@ -14,6 +14,8 @@ The TF card layout is written to `inkdisc/build/tfcard/`. The Makefile reads VER
 
 | Files | Responsibility |
 | --- | --- |
+| button.c | Touch targets, cancellation, press feedback and player key pulses |
+| animation.c | Frame timing, transition composition and saved motion options |
 | main.c, disc.c | Entry point, hardware, event loop and shutdown |
 | reader.c | Library, current book, pagination, navigation and progress |
 | page_jump.c | Keypad, range checks, cancellation and pending requests |
@@ -28,8 +30,18 @@ Each source file compiles separately. Add new modules to CORE or MODULES in the 
 
 The reader exposes page numbers starting at 1. The final entry of the offset array marks the end of the last complete page. A pending request leaves the current page untouched until both offsets are known. The regular event loop keeps processing playback and touch input.
 
+## Animation pipeline
+
+Use button_box for a control with a background or button_area for a row or icon. Register controls during painting. The release handler dispatches the original control center only when the gesture remains on that control. Brightness and seeking retain their own drag handlers.
+
+The compositor holds two extra 360 × 360 32-bit snapshots (1,036,800 bytes total). Input changes the reader state immediately. Intermediate frames use the snapshots without repeating text layout. A new page request interrupts an unfinished turn. Tapping a moving menu finishes it without activating a control underneath. The battery stays in place.
+
+Settings use a separate data/motion file. Bits 0 and 1 enable button and menu feedback, bits 2–3 select the page effect and bits 4–5 select speed. The second field is the format version. Invalid or absent settings use defaults.
+
 ## Desktop checks
 
 Use a disposable copy of the source on Windows. Run `inkdisc\tests\run.cmd` from an x64 Visual Studio Developer Command Prompt. Set SDK_ROOT to the SDK directory, put the x64 freetype.dll directory on PATH, and install Microsoft YaHei. The tests use simulated hardware and the production pagination, storage and PCM code. They write temporary files and 360 × 360 BGRA captures in the test directory.
+
+Set the optional INK_CAPTURE environment variable to an output path before running the host suite to record the motion test as raw 360 × 360 BGRA frames at a simulated 30 fps. This is a visual preview. Use the device for performance measurements.
 
 For a device check, open a large TXT file and jump while pagination is running. Cancel another request, reopen the book and verify the location. Repeat after changing the text size. Check the playback keys, sleep and wake while music plays.

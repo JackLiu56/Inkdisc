@@ -221,7 +221,7 @@ static void check_settings(void) {
 static void open_timeout(int x, int y) {
     tap(x, y);
     assert(view == SETTINGS);
-    tap(180, 171);
+    tap(180, 142);
     assert(view == TIMEOUT);
 }
 static void leave_settings(void) {
@@ -415,6 +415,7 @@ int main(void) {
     tick(10);
     assert(current == 1 && pages[current] == pos);
     check_jump();
+    check_motion();
     check_screen();
     check_music();
     tap(180, 177);

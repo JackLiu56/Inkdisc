@@ -1,3 +1,5 @@
+#include "animation.h"
+#include "button.h"
 #include "settings.h"
 #include "disc.h"
 #include "paint.h"
@@ -80,10 +82,17 @@ void brightness_end(void) {
         update = 1;
     }
 }
+int settings_view(void) {
+    return view == SETTINGS || view == ABOUT || view == BRIGHTNESS ||
+           view == ANIMATIONS || view == PAGE_STYLE || view == MOTION_SPEED;
+}
+static int sample;
 void settings_back(void) {
     brightness_end();
     save_brightness();
-    view = view == SETTINGS ? settings_origin : SETTINGS;
+    motion_retry();
+    view = view == SETTINGS ? settings_origin :
+           (view == PAGE_STYLE || view == MOTION_SPEED) ? ANIMATIONS : SETTINGS;
     update = 1;
 }
 void settings_tap(int x, int y) {
@@ -91,9 +100,34 @@ void settings_tap(int x, int y) {
         settings_back();
         return;
     }
-    if (view == SETTINGS && x >= 43 && x <= 317 && y >= 75 && y < 267) {
-        int row = (y - 75) / 64;
-        view = row == 0 ? BRIGHTNESS : row == 1 ? TIMEOUT : ABOUT;
+    if (view == PAGE_STYLE) {
+        if (x >= 44 && x <= 316 && y >= 158 && y < 266) {
+            motion.page = 2 * ((y - 158) / 54) + (x >= 180);
+            sample ^= 1;
+            motion_save();
+            motion_preview();
+        }
+        return;
+    }
+    if (view == MOTION_SPEED) {
+        if (x >= 58 && x <= 302 && y >= 77 && y < 263) {
+            motion.speed = (y - 77) / 62;
+            motion_save();
+        }
+        return;
+    }
+    if ((view == SETTINGS || view == ANIMATIONS) && x >= 43 && x <= 317 && y >= 66 && y < 270) {
+        int row = (y - 66) / 51;
+        if (view == ANIMATIONS) {
+            if (row == 0) motion.buttons ^= 1;
+            else if (row == 1) motion.menus ^= 1;
+            else view = row == 2 ? PAGE_STYLE : MOTION_SPEED;
+            if (row < 2) motion_save();
+            update = 1;
+            return;
+        }
+        const enum View dest[] = {BRIGHTNESS, TIMEOUT, ANIMATIONS, ABOUT};
+        view = dest[row];
         if (view == BRIGHTNESS && !original_light)
             capture_brightness();
         update = 1;
@@ -131,32 +165,78 @@ void paint_settings(void) {
     char percent[12] = "--";
     if (original_light)
         snprintf(percent, sizeof percent, "%u%%", light);
-    if (view == SETTINGS) {
-        middle(UI("设置", "Settings"), 48, 22, 180, t.fg);
-        const char *rows[] = {UI("屏幕亮度", "Brightness"), UI("自动息屏", "Screen timeout"),
-                              UI("关于墨页", "About")};
-        for (int i = 0; i < 3; i++) {
-            int y = 107 + i * 64;
-            box(46, y - 27, 268, 54, 25, t.tile);
-            if (i == 0)
-                sun_icon(74, y, t.accent, t.tile);
-            else if (i == 1) {
-                box(62, y - 12, 25, 25, 12, t.accent);
-                box(64, y - 10, 21, 21, 10, t.tile);
-                stroke(74, y - 6, 74, y, 3, t.accent);
-                stroke(74, y, 79, y + 3, 3, t.accent);
-            } else
-                book_icon(74, y, 26, t.accent, t.tile);
-            label(rows[i], 98, y, 17, 135, 0, t.fg);
-            if (i != 2)
-                label(i ? duration_name(timeout_sec) : percent, 258, y, 14, 57, 1, t.muted);
-            arrow(292, y, 1, t.accent);
+    const char *effects[] = {UI("关闭", "Off"), UI("平移", "Slide"),
+                             UI("覆盖", "Cover"), UI("渐变", "Fade")};
+    const char *speeds[] = {UI("快速", "Fast"), UI("标准", "Normal"), UI("舒缓", "Slow")};
+    if (view == SETTINGS || view == ANIMATIONS) {
+        int sub = view == ANIMATIONS;
+        middle(sub ? UI("动画效果", "Animations") : UI("设置", "Settings"), 45, 21, 180, t.fg);
+        const char *main_rows[] = {UI("屏幕亮度", "Brightness"), UI("自动息屏", "Screen timeout"),
+                                   UI("动画效果", "Animations"), UI("关于墨页", "About")};
+        const char *rows[] = {UI("按键动画", "Buttons"), UI("菜单动画", "Menus"),
+                              UI("翻页动画", "Page turn"), UI("动画速度", "Speed")};
+        const char *on = UI("开启", "On"), *off = UI("关闭", "Off");
+        const char *values[] = {percent, duration_name(timeout_sec),
+                                motion.buttons || motion.menus || motion.page ? on : off, ""};
+        for (int i = 0; i < 4; i++) {
+            int y = 91 + i * 51;
+            button_box(49, y - 22, 262, 44, 22, t.tile);
+            if (!sub) {
+                if (i == 0)
+                    sun_icon(75, y, t.accent, t.tile);
+                else if (i == 1) {
+                    box(63, y - 12, 25, 25, 12, t.accent);
+                    box(65, y - 10, 21, 21, 10, t.tile);
+                    stroke(75, y - 6, 75, y, 2, t.accent);
+                    stroke(75, y, 80, y + 3, 2, t.accent);
+                } else if (i == 2) {
+                    arrow(69, y, 1, t.accent);
+                    arrow(79, y, 1, t.accent);
+                } else
+                    book_icon(75, y, 24, t.accent, t.tile);
+                label(main_rows[i], 96, y, 16, 126, 0, t.fg);
+                label(values[i], 253, y, 14, 54, 1, t.muted);
+            } else {
+                label(rows[i], 74, y, 18, 125, 0, t.fg);
+                if (i < 2) {
+                    int active = i ? motion.menus : motion.buttons;
+                    box(237, y - 13, 49, 26, 13, active ? t.accent : t.rule);
+                    box(active ? 263 : 240, y - 10, 20, 20, 10, active ? t.bg : t.muted);
+                    continue;
+                }
+                label(i == 2 ? effects[motion.page] : speeds[motion.speed],
+                      242, y, 16, 80, 1, t.accent);
+            }
+            arrow(289, y, 1, t.accent);
+        }
+    } else if (view == PAGE_STYLE) {
+        middle(UI("翻页动画", "Page turn"), 46, 21, 188, t.fg);
+        box(60, 74, 240, 78, 14, t.tile);
+        book_icon(94, 112, 32, t.accent, t.tile);
+        label(sample ? UI("第二页", "Page two") : UI("第一页", "Page one"),
+              127, 96, 17, 156, 0, t.fg);
+        for (int i = 0; i < 3; i++)
+            box(127, 113 + 9 * i, 141 - (i == 2 ? (sample ? 69 : 35) : i * 8), 3, 1, t.muted);
+        for (int i = 0; i < 4; i++) {
+            int x = 112 + (i % 2) * 136, y = 185 + (i / 2) * 54;
+            int active = motion.page == i;
+            button_box(x - 63, y - 22, 126, 44, 22, active ? t.accent : t.tile);
+            label(effects[i], x, y, 18, 112, 1, active ? t.bg : t.accent);
+        }
+    } else if (view == MOTION_SPEED) {
+        middle(UI("动画速度", "Speed"), 46, 21, 186, t.fg);
+        const char *ms[] = {"120 ms", "180 ms", "250 ms"};
+        for (int i = 0; i < 3; ++i) {
+            int y = 108 + 62 * i, active = motion.speed == i;
+            button_box(64, y - 24, 232, 48, 24, active ? t.accent : t.tile);
+            label(speeds[i], 88, y, 18, 112, 0, active ? t.bg : t.fg);
+            label(ms[i], 241, y, 15, 81, 1, active ? t.bg : t.muted);
         }
     } else if (view == BRIGHTNESS) {
         middle(UI("屏幕亮度", "Brightness"), 48, 22, 204, t.fg);
         for (int i = 0; i < 2; ++i) {
             int x = i ? 280 : 80;
-            box(x - 29, 82, 58, 48, 24, t.tile);
+            button_box(x - 29, 82, 58, 48, 24, t.tile);
             stroke(x - 9, 106, x + 9, 106, 3, t.accent);
             if (i)
                 stroke(x, 97, x, 115, 3, t.accent);
@@ -170,7 +250,7 @@ void paint_settings(void) {
             box(knob - 8, 165, 17, 17, 8, t.bg);
         }
         int system = !brightness_pref && original_light && !brightness_error;
-        box(89, 215, 182, 43, 21, system ? t.accent : t.tile);
+        button_box(89, 215, 182, 43, 21, system ? t.accent : t.tile);
         middle(UI("跟随系统", "Follow system"), 236, 17, 169, system ? t.bg : t.accent);
         if (!original_light || brightness_error || (brightness_dirty && !brightness_drag))
             middle(!original_light ? UI("无法读取亮度", "Brightness unavailable")
@@ -187,6 +267,8 @@ void paint_settings(void) {
         middle("SNOWSKY DISC", 249, 15, 240, t.muted);
         middle("JackLiu56", 270, 14, 215, t.muted);
     }
-    box(122, 288, 116, 40, 20, t.tile);
+    if (motion_unsaved() && (view == ANIMATIONS || view == PAGE_STYLE || view == MOTION_SPEED))
+        middle(UI("设置未保存", "Not saved"), 276, 14, 176, t.accent);
+    button_box(122, 288, 116, 40, 20, t.tile);
     middle(UI("返回", "Back"), 308, 17, 108, t.accent);
 }

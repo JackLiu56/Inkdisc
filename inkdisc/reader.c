@@ -1,3 +1,5 @@
+#include "animation.h"
+#include "button.h"
 #include "reader.h"
 #include "storage.h"
 #include "paint.h"
@@ -95,6 +97,7 @@ static void timeout_tap(int x, int y) {
 }
 static int style_dirty;
 void persist(void) {
+    motion_retry();
     save_brightness();
     if (!timeout_saved)
         timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
@@ -189,6 +192,7 @@ int start_reader(const char *home) {
     unsigned a, b;
     load_language();
     load_timeout();
+    motion_load();
     load_audio_settings();
 #ifndef _WIN32
     prepare_observation(home);
@@ -356,10 +360,12 @@ void turn(int dirn) {
         }
     } else if (view == TEXT && !locating) {
         if (dirn < 0 && current) {
+            motion_turn(-1);
             current--;
             changed();
         }
         if (dirn > 0 && pages[current + 1] < length) {
+            motion_turn(1);
             locate(pages[current + 1]);
             changed();
         }
@@ -368,7 +374,7 @@ void turn(int dirn) {
 void toggle_menu(void) {
     if (view == PAGE_JUMP)
         view = MENU;
-    else if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT || view == TIMEOUT)
+    else if (settings_view() || view == TIMEOUT)
         settings_back();
     else if (view == MENU)
         view = TEXT;
@@ -391,7 +397,7 @@ void tap(int x, int y) {
         music_open();
         return;
     }
-    if (view == SETTINGS || view == ABOUT || view == BRIGHTNESS) {
+    if (settings_view()) {
         settings_tap(x, y);
         return;
     }
@@ -501,9 +507,9 @@ void tap(int x, int y) {
 }
 void header(const char *left) {
     /* Both controls avoid the curved upper edge of the display. */
-    box(89, 27, 86, 36, 18, t.tile);
+    button_box(89, 27, 86, 36, 18, t.tile);
     label(left, 132, 45, 16, 78, 1, t.accent);
-    box(185, 27, 86, 36, 18, t.tile);
+    button_box(185, 27, 86, 36, 18, t.tile);
     label(UI("English", "中文"), 228, 45, 16, 78, 1, t.accent);
 }
 static void paint_shelf(void) {
@@ -526,6 +532,7 @@ static void paint_shelf(void) {
         int y = 118 + i * 44;
         Entry *e = &items[first + i];
         int left = (i == 0 || i == 3) ? 53 : 33;
+        button_area(left - 6, y - 20, 372 - 2 * left, 40);
         if (i)
             box(57, y - 22, 246, 1, 0, t.rule);
         if (e->folder) {
@@ -541,17 +548,21 @@ static void paint_shelf(void) {
         label(name, left + 35, y, 19, 360 - 2 * left - 56, 0, t.fg);
         arrow(350 - left, y, 1, t.muted);
     }
-    if (first)
+    if (first) {
+        button_area(64, 272, 32, 26);
         arrow(80, 285, -1, t.accent);
-    if (first + SHOWN < total)
+    }
+    if (first + SHOWN < total) {
+        button_area(264, 272, 32, 26);
         arrow(280, 285, 1, t.accent);
+    }
     snprintf(num, sizeof num, "%d / %d%s", total ? first / SHOWN + 1 : 0,
              (total + SHOWN - 1) / SHOWN, limited ? "+" : "");
     label(num, 263, 80, 14, 75, 1, t.muted);
     music_button(180, 281, 100, 31);
-    box(91, 299, 98, 36, 18, t.tile);
+    button_box(91, 299, 98, 36, 18, t.tile);
     label(UI("设置", "Settings"), 140, 317, 16, 92, 1, t.accent);
-    box(197, 299, 70, 36, 18, t.tile);
+    button_box(197, 299, 70, 36, 18, t.tile);
     label(UI("退出", "Exit"), 232, 317, 16, 62, 1, t.accent);
 }
 static void paint_text(void) {
@@ -587,8 +598,8 @@ static void paint_menu(void) {
         box(63, 77, 234, 1, 0, t.rule);
     else
         middle(UI("语言未保存", "Language not saved"), 77, 14, 218, t.accent);
-    box(52, 91, 65, 43, 20, t.tile);
-    box(243, 91, 65, 43, 20, t.tile);
+    button_box(52, 91, 65, 43, 20, t.tile);
+    button_box(243, 91, 65, 43, 20, t.tile);
     label("−", 84, 111, 27, 50, 1, t.accent);
     label("+", 275, 111, 27, 50, 1, t.accent);
     snprintf(buf, sizeof buf, UI("字号  %d", "Size  %d"), reading_size);
@@ -596,19 +607,21 @@ static void paint_menu(void) {
     const char *names[] = {UI("米白", "Paper"), UI("夜读", "Night"), UI("松青", "Jade")};
     for (int i = 0; i < 3; i++) {
         int x = 74 + i * 106;
-        box(x - 47, 150, 94, 46, 21, i == theme ? t.accent : t.tile);
+        button_box(x - 47, 150, 94, 46, 21, i == theme ? t.accent : t.tile);
         label(names[i], x, 173, 18, 85, 1, i == theme ? t.bg : t.fg);
     }
+    button_area(38, 211, 88, 42);
+    button_area(234, 211, 88, 42);
     label("-10%", 82, 232, 18, 78, 1, t.accent);
     label("+10%", 278, 232, 18, 78, 1, t.accent);
     snprintf(buf, sizeof buf, "%.1f%%", 100.0 * pages[current] / length);
     middle(buf, 223, 18, 110, t.fg);
-    box(143, 236, 74, 28, 14, t.tile);
+    button_box(143, 236, 74, 28, 14, t.tile);
     middle(UI("跳页", "Go to"), 250, 15, 70, t.accent);
-    box(60, 270, 81, 40, 20, t.tile);
+    button_box(60, 270, 81, 40, 20, t.tile);
     label(UI("设置", "Settings"), 100, 290, 16, 74, 1, t.accent);
     music_button(181, 290, 76, 40);
-    box(221, 270, 79, 40, 20, t.accent);
+    button_box(221, 270, 79, 40, 20, t.accent);
     label(UI("继续", "Resume"), 260, 290, 16, 73, 1, t.bg);
 }
 static void paint_timeout(void) {
@@ -619,7 +632,7 @@ static void paint_timeout(void) {
     for (int i = 0; i < 6; i++) {
         int x = 110 + (i % 2) * 140, y = 117 + 56 * (i / 2);
         int on = delays[i] == timeout_sec;
-        box(x - 64, y - 23, 128, 46, 22, on ? t.accent : t.tile);
+        button_box(x - 64, y - 23, 128, 46, 22, on ? t.accent : t.tile);
         if (on) {
             stroke(x - 47, y, x - 43, y + 4, 3, t.bg);
             stroke(x - 43, y + 4, x - 35, y - 5, 3, t.bg);
@@ -628,10 +641,11 @@ static void paint_timeout(void) {
               on ? t.bg : t.fg);
     }
     middle(UI("短按电源键唤醒", "Press Power to wake"), 269, 15, 232, t.muted);
-    box(122, 288, 116, 40, 20, t.tile);
+    button_box(122, 288, 116, 40, 20, t.tile);
     middle(UI("返回", "Back"), 308, 17, 108, t.accent);
 }
 void paint(void) {
+    buttons_begin();
     t = themes[theme];
     box(0, 0, 360, 360, 0, t.bg);
     if (view == SOUND || view == FILTERS || view == GAIN)
@@ -650,7 +664,7 @@ void paint(void) {
         jump_paint();
     else if (view == TIMEOUT)
         paint_timeout();
-    else if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT)
+    else if (settings_view())
         paint_settings();
     else {
         middle(notice, 162, 20, 310, t.fg);

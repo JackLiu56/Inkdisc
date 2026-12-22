@@ -15,7 +15,7 @@ CPPFLAGS := -I$(TP)/tinyalsa/include/tinyalsa -I$(TP)/fiio_decoder/include -I$(S
   -DMAKE_SCREEN_RESOLUTION=2 -DMAKE_FBIO_WAITFORVSYNC -DLV_MAKE_BY_MIPS
 CFLAGS := -std=gnu11 -O2 -Wall -Wextra -MMD -MP
 LDFLAGS := -no-pie -Wl,--dynamic-linker=/lib/ld-linux-mipsn8.so.1 -Wl,-rpath,'$$ORIGIN'
-CORE := reader page_jump text paint storage settings battery screen music player_ui audio engine track_info
+CORE := button animation reader page_jump text paint storage settings battery screen music player_ui audio engine track_info
 MODULES := main disc $(CORE) gain_check
 OBJ := $(addprefix $(B)/,$(addsuffix .o,$(MODULES))) $(B)/fbdev.o $(B)/evdev.o
 HW := $(SDK_ROOT)/lib/libdisc_hw.so.1

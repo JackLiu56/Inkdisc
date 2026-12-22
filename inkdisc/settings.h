@@ -9,6 +9,7 @@ void restore_brightness(void);
 void brightness_move(int x);
 int brightness_begin(int x, int y);
 void brightness_end(void);
+int settings_view(void);
 void settings_back(void);
 void settings_tap(int x, int y);
 void paint_settings(void);

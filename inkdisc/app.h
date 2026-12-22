@@ -28,7 +28,7 @@ typedef struct {
     int folder;
 } Entry;
 enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER, SOUND, FILTERS, GAIN,
-            SETTINGS, BRIGHTNESS, ABOUT, PAGE_JUMP };
+            SETTINGS, BRIGHTNESS, ABOUT, PAGE_JUMP, ANIMATIONS, PAGE_STYLE, MOTION_SPEED };
 #define UI(zh, en) (english ? (en) : (zh))
 #ifndef INK_VERSION
 #define INK_VERSION "dev"

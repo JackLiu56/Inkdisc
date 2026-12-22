@@ -1,3 +1,5 @@
+#include "animation.h"
+#include "button.h"
 #include "disc.h"
 #include "paint.h"
 #include "reader.h"
@@ -62,11 +64,19 @@ static void touch_event(lv_event_t *ev) {
     lv_indev_get_point(dev, &pt);
     lv_event_code_t code = lv_event_get_code(ev);
     if (code == LV_EVENT_PRESSED) {
+        if (motion_skip_menu()) {
+            touch_down = 0;
+            return;
+        }
         start = pt;
         touch_down = 1;
-        if (!brightness_begin(pt.x, pt.y))
-            scrub_begin(pt.x, pt.y);
+        if (!brightness_begin(pt.x, pt.y) && !scrub_begin(pt.x, pt.y))
+            button_down(pt.x, pt.y, now_ms());
+        else
+            button_cancel();
     }
+    if (code == LV_EVENT_PRESSING && touch_down)
+        button_move(pt.x, pt.y, now_ms());
     if (code == LV_EVENT_PRESSING && touch_down && brightness_drag)
         brightness_move(pt.x);
     if (code == LV_EVENT_PRESSING && touch_down && scrub_x >= 0 && scrub_x != pt.x) {
@@ -74,6 +84,7 @@ static void touch_event(lv_event_t *ev) {
         update = 1;
     }
     if (code == LV_EVENT_PRESS_LOST) {
+        button_cancel();
         brightness_end();
         scrub_end(0, 0);
         touch_down = 0;
@@ -91,10 +102,9 @@ static void touch_event(lv_event_t *ev) {
             return;
         }
         int dx = pt.x - start.x, dy = pt.y - start.y;
+        button_up(pt.x, pt.y, abs(dx) < 36 && abs(dy) < 36, now_ms());
         if (abs(dx) > 44 && abs(dx) > abs(dy))
             turn(dx < 0 ? 1 : -1);
-        else if (abs(dx) < 36 && abs(dy) < 36)
-            tap(start.x, start.y);
         activity();
     }
 }
@@ -191,8 +201,7 @@ int disc_run(void) {
         if (!asleep) {
             int loading = locating;
             tick(dt > 5000 ? 5000 : (int)dt);
-            if (update) {
-                paint();
+            if (motion_frame(now_ms())) {
                 lv_obj_invalidate(canvas);
             }
             lv_timer_handler();

@@ -1,3 +1,4 @@
+#include "button.h"
 #include <time.h>
 #include "music.h"
 #include "reader.h"
@@ -316,15 +317,15 @@ static void music_note(int x, int y, Color color) {
 void music_button(int x, int y, int w, int h) {
     int active = audio_live(audio_state());
     Color ink = active ? t.bg : t.accent;
-    box(x - w / 2, y - h / 2, w, h, h / 2, active ? t.accent : t.tile);
+    button_box(x - w / 2, y - h / 2, w, h, h / 2, active ? t.accent : t.tile);
     music_note(x - 24, y - 1, ink);
     label(UI("音乐", "Music"), x + 11, y, 16, w - 26, 1, ink);
 }
 void music_header(const char *right) {
-    box(86, 26, 89, 38, 19, t.tile);
+    button_box(86, 26, 89, 38, 19, t.tile);
     label(music_origin == SHELF ? UI("‹ 书架", "‹ Library") : UI("‹ 菜单", "‹ Menu"), 131, 45, 16,
           80, 1, t.accent);
-    box(185, 26, 89, 38, 19, t.tile);
+    button_box(185, 26, 89, 38, 19, t.tile);
     label(right, 229, 45, 16, 81, 1, t.accent);
 }
 void paint_songs(void) {
@@ -344,6 +345,7 @@ void paint_songs(void) {
     for (int i = 0; i < SHOWN && offset_song + i < ntracks; i++) {
         int y = 118 + i * 44, left = (i == 0 || i == 3) ? 52 : 34;
         Entry *e = &tracks[offset_song + i];
+        button_area(left - 6, y - 20, 372 - 2 * left, 40);
         if (i)
             box(58, y - 22, 244, 1, 0, t.rule);
         if (e->folder) {
@@ -359,11 +361,15 @@ void paint_songs(void) {
     snprintf(s, sizeof s, "%d / %d%s", ntracks ? offset_song / SHOWN + 1 : 0,
              (ntracks + SHOWN - 1) / SHOWN, truncated_list ? "+" : "");
     middle(s, 287, 15, 110, t.muted);
-    if (offset_song)
+    if (offset_song) {
+        button_area(70, 272, 32, 26);
         arrow(86, 285, -1, t.accent);
-    if (offset_song + SHOWN < ntracks)
+    }
+    if (offset_song + SHOWN < ntracks) {
+        button_area(258, 272, 32, 26);
         arrow(274, 285, 1, t.accent);
-    box(120, 305, 120, 35, 17, t.tile);
+    }
+    button_box(120, 305, 120, 35, 17, t.tile);
     middle(!strcmp(music_dir, ROOT) ? UI("刷新", "Refresh") : UI("上级目录", "Up"), 322, 16, 108,
            t.accent);
 }

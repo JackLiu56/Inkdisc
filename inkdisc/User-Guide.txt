@@ -1,4 +1,4 @@
-INKDISC 1.6.0
+INKDISC 1.7.0
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
@@ -95,6 +95,20 @@ SETTINGS
 Open Settings in the library or reading menu. From a book, tap the
 center to reach the reading menu. Tap About to check the installed
 version. Tap Back to return to Settings, then Back again to leave.
+
+ANIMATIONS
+
+Open Settings > Animations from the library or reading menu.
+Buttons controls press feedback. Press a button and slide away before
+releasing to cancel. Menus controls transitions between screens.
+In Page turn, tap Off, Slide, Cover or Fade. The card above the choices
+previews each selection without moving your place in the book.
+Speed sets the duration of menu and page transitions. Fast takes 120 ms,
+Normal takes 180 ms and Slow takes 250 ms. Button feedback stays short.
+The default is Cover at Normal speed with Buttons and Menus enabled.
+For instant navigation, disable Menus and select Off in Page turn.
+Rapid page turns skip animation frames so you can keep reading.
+Inkdisc saves your choices on the card.
 
 BRIGHTNESS
 
