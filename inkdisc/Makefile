@@ -15,7 +15,9 @@ CPPFLAGS := -I$(TP)/tinyalsa/include/tinyalsa -I$(TP)/fiio_decoder/include -I$(S
   -DMAKE_SCREEN_RESOLUTION=2 -DMAKE_FBIO_WAITFORVSYNC -DLV_MAKE_BY_MIPS
 CFLAGS := -std=gnu11 -O2 -Wall -Wextra -MMD -MP
 LDFLAGS := -no-pie -Wl,--dynamic-linker=/lib/ld-linux-mipsn8.so.1 -Wl,-rpath,'$$ORIGIN'
-OBJ := $(B)/reader.o $(B)/fbdev.o $(B)/evdev.o
+CORE := reader page_jump text paint storage settings battery screen music player_ui audio engine track_info
+MODULES := main disc $(CORE) gain_check
+OBJ := $(addprefix $(B)/,$(addsuffix .o,$(MODULES))) $(B)/fbdev.o $(B)/evdev.o
 HW := $(SDK_ROOT)/lib/libdisc_hw.so.1
 LIBS := $(TP)/lvgl/lib/liblvgl.a $(TP)/freetype/lib/libfreetype.a \
   $(HW) $(TP)/tinyalsa/lib/libtinyalsa.so.1.1.1
@@ -25,7 +27,7 @@ all: $(B)/inkdisc
 
 $(B):
 	mkdir -p $@
-$(B)/reader.o: reader.c settings.h $(VERSION_FILE) CHANGES.md battery.h text.h paint.h disc.h screen.h audio.h music.h engine.h gain_check.h track_info.h player_ui.h Makefile | $(B)
+$(B)/%.o: %.c $(VERSION_FILE) CHANGES.md Makefile | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DINK_VERSION='"$(INK_VERSION)"' -c $< -o $@
 $(B)/fbdev.o: $(DRV)/display/fbdev.c | $(B)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@

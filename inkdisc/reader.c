@@ -1,47 +1,32 @@
-/* Inkdisc | TXT reader and music player for SNOWSKY DISC */
-#include "text.h"
+#include "reader.h"
+#include "storage.h"
 #include "paint.h"
-#include <errno.h>
-#ifdef _WIN32
-#include <direct.h>
-#define NEWDIR(p) _mkdir(p)
-#define ROOT "Books"
-#else
-#include <dirent.h>
-#include <fcntl.h>
-#include <strings.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#define NEWDIR(p) mkdir((p), 0755)
-#define ROOT "/tmp/sdcard"
-#endif
-#define CAP 4096
-#define LIMIT 4096
-#define SHOWN 4
-typedef struct {
-    char name[256];
-    int folder;
-} Entry;
-static Entry *items;
-static int total, first, limited;
-static char dir[CAP] = ROOT, store[CAP], bookid[64], title[256];
-static Byte *book;
-static Pos length, *pages, used, room, current, target;
-static int locating, failed, dirty, delay_save, update = 1, quit, theme, scale = 1;
-static const int sizes[] = {16, 19, 22, 25, 28};
-enum View { SHELF, TEXT, MENU, NOTICE, TIMEOUT, SONGS, PLAYER, SOUND, FILTERS, GAIN,
-            SETTINGS, BRIGHTNESS, ABOUT };
-static enum View settings_origin;
-static const unsigned delays[] = {30, 60, 120, 300, 600, 0};
-static unsigned timeout_sec = 120;
-static int timeout_saved = 1;
-static enum View view;
-static const char *notice;
-static int saved = 1;
-static int english;
-#define UI(zh, en) (english ? (en) : (zh))
+#include "music.h"
+#include "player_ui.h"
+#include "battery.h"
+#include "settings.h"
+#include "page_jump.h"
+#include "engine.h"
+#include "audio.h"
+#include "gain_check.h"
 
-static const char *duration_name(unsigned seconds) {
+static Entry *items;
+TEST_LINK int total, first, limited;
+TEST_LINK char dir[CAP] = ROOT, bookid[64], title[256];
+TEST_LINK Byte *book;
+TEST_LINK Pos length, *pages, used, room, current, target;
+int locating, update = 1, quit, theme;
+TEST_LINK int failed, dirty, delay_save, scale = 1;
+TEST_LINK const int sizes[] = {16, 19, 22, 25, 28};
+enum View settings_origin;
+TEST_LINK const unsigned delays[] = {30, 60, 120, 300, 600, 0};
+unsigned timeout_sec = 120;
+TEST_LINK int timeout_saved = 1;
+enum View view;
+static const char *notice;
+TEST_LINK int saved = 1;
+int english;
+const char *duration_name(unsigned seconds) {
     switch (seconds) {
     case 30:
         return UI("30 秒", "30 sec");
@@ -63,63 +48,18 @@ static void message(const char *s) {
     view = NOTICE;
     update = 1;
 }
-static int join(char *dst, const char *parent, const char *child) {
-    int n = snprintf(dst, CAP, "%s/%s", parent, child);
-    return n > 0 && n < CAP;
-}
-static int read_setting(const char *key, unsigned *a, unsigned *b) {
-    char path[CAP];
-    if (!join(path, store, key))
-        return 0;
-    FILE *f = fopen(path, "rb");
-    if (!f)
-        return 0;
-    int ok = fscanf(f, "%u %u", a, b) == 2;
-    fclose(f);
-    return ok;
-}
-static int write_setting(const char *key, unsigned a, unsigned b) {
-    char path[CAP], tmp[CAP];
-    if (!join(path, store, key) || !join(tmp, store, ".pending"))
-        return 0;
-    if (NEWDIR(store) && errno != EEXIST)
-        return 0;
-#ifdef _WIN32
-    FILE *f = fopen(tmp, "wb");
-#else
-    struct stat info;
-    if (lstat(store, &info) || !S_ISDIR(info.st_mode))
-        return 0;
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
-    if (fd < 0)
-        return 0;
-    FILE *f = fdopen(fd, "wb");
-    if (!f)
-        close(fd);
-#endif
-    if (!f)
-        return 0;
-    int ok = fprintf(f, "%u %u\n", a, b) > 0;
-    if (fclose(f))
-        ok = 0;
-#ifdef _WIN32
-    if (ok)
-        remove(path);
-#endif
-    return ok && !rename(tmp, path);
-}
 /* Keep the v1.0 style file and per-book offset format unchanged. */
-static void load_language(void) {
+TEST_LINK void load_language(void) {
     unsigned lang, version;
     english = read_setting("language", &lang, &version) && version == 1 && lang == 1;
 }
-static int lang_saved = 1;
+TEST_LINK int lang_saved = 1;
 static void switch_language(void) {
     english = !english;
     lang_saved = write_setting("language", (unsigned)english, 1);
     update = 1;
 }
-static void load_timeout(void) {
+TEST_LINK void load_timeout(void) {
     unsigned secs, version;
     timeout_sec = 120;
     if (read_setting("screen_timeout", &secs, &version) && version == 1)
@@ -154,8 +94,7 @@ static void timeout_tap(int x, int y) {
     }
 }
 static int style_dirty;
-static void save_brightness(void);
-static void persist(void) {
+void persist(void) {
     save_brightness();
     if (!timeout_saved)
         timeout_saved = write_setting("screen_timeout", timeout_sec, 1);
@@ -188,13 +127,11 @@ static void close_book(void) {
     used = room = current = length = target = 0;
     failed = locating = 0;
 }
-static int cmp_entry(const void *a, const void *b) {
+int cmp_entry(const void *a, const void *b) {
     const Entry *u = (const Entry *)a, *v = (const Entry *)b;
     return u->folder != v->folder ? v->folder - u->folder : strcmp(u->name, v->name);
 }
-#include "music.h"
-#include "settings.h"
-static void shelf(void) {
+TEST_LINK void shelf(void) {
     close_book();
     view = SHELF;
     update = 1;
@@ -245,7 +182,7 @@ static void shelf(void) {
     if (first >= total)
         first = 0;
 }
-static int start_reader(const char *home) {
+int start_reader(const char *home) {
     items = (Entry *)calloc(LIMIT, sizeof *items);
     if (!items || !join(store, home, "data"))
         return 0;
@@ -289,7 +226,7 @@ static int add_pos(Pos p) {
     pages[used++] = p;
     return 1;
 }
-static void locate(Pos offset) {
+TEST_LINK void locate(Pos offset) {
     if (!used || failed)
         return;
     target = offset < length ? offset : length - 1;
@@ -307,14 +244,14 @@ static void locate(Pos offset) {
     }
     update = 1;
 }
-static void reflow(Pos offset) {
+TEST_LINK void reflow(Pos offset) {
     reading_size = sizes[scale];
-    memset(widths, 0, sizeof widths);
+    reset_width_cache();
     used = current = 0;
     if (add_pos(0))
         locate(offset);
 }
-static void open_book(const char *path, const char *name) {
+TEST_LINK void open_book(const char *path, const char *name) {
 #ifndef _WIN32
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     struct stat info;
@@ -394,7 +331,22 @@ static void index_chunk(void) {
     if (pages[used - 1] == length)
         update = 1;
 }
-static void turn(int dirn) {
+int reader_indexing(void) {
+    return book && used && !failed && pages[used - 1] < length;
+}
+/* The last index entry is the end offset, not another page. */
+Pos reader_page(void) { return current + 1; }
+Pos reader_ready_pages(void) { return used ? used - 1 : 0; }
+int reader_jump(Pos page) {
+    if (!book || failed || !page || page > reader_ready_pages())
+        return 0;
+    current = page - 1;
+    locating = 0;
+    view = TEXT;
+    changed();
+    return 1;
+}
+void turn(int dirn) {
     if (view == SONGS) { song_page(dirn); return; }
     if (view == SHELF) {
         int f = first + dirn * SHOWN;
@@ -413,8 +365,10 @@ static void turn(int dirn) {
         }
     }
 }
-static void toggle_menu(void) {
-    if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT || view == TIMEOUT)
+void toggle_menu(void) {
+    if (view == PAGE_JUMP)
+        view = MENU;
+    else if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT || view == TIMEOUT)
         settings_back();
     else if (view == MENU)
         view = TEXT;
@@ -426,7 +380,11 @@ static void toggle_menu(void) {
         return;
     update = 1;
 }
-static void tap(int x, int y) {
+void tap(int x, int y) {
+    if (view == PAGE_JUMP) {
+        jump_tap(x, y);
+        return;
+    }
     if (view == PLAYER || view == SONGS || view == SOUND || view == FILTERS || view == GAIN) { song_tap(x, y); return; }
     if ((view == SHELF && y >= 269 && y < 299 && x >= 126 && x <= 234) ||
         (view == MENU && y >= 269 && y <= 324 && x >= 144 && x <= 219)) {
@@ -520,10 +478,14 @@ static void tap(int x, int y) {
             style_dirty = 1;
             changed();
         } else if (y < 269) {
-            Pos jump = 0, step = length / 10 + 1, here = pages[current];
+            if (x >= 142 && x <= 218) {
+                jump_open();
+                return;
+            }
+            Pos jump, step = length / 10 + 1, here = pages[current];
             if (x < 142)
                 jump = here > step ? here - step : 0;
-            if (x > 218) {
+            else {
                 jump = here + step;
                 if (jump < pages[current + 1])
                     jump = pages[current + 1];
@@ -537,8 +499,7 @@ static void tap(int x, int y) {
             toggle_menu();
     }
 }
-#include "battery.h"
-static void header(const char *left) {
+void header(const char *left) {
     /* Both controls avoid the curved upper edge of the display. */
     box(89, 27, 86, 36, 18, t.tile);
     label(left, 132, 45, 16, 78, 1, t.accent);
@@ -642,7 +603,8 @@ static void paint_menu(void) {
     label("+10%", 278, 232, 18, 78, 1, t.accent);
     snprintf(buf, sizeof buf, "%.1f%%", 100.0 * pages[current] / length);
     middle(buf, 223, 18, 110, t.fg);
-    middle(UI("回到开头", "Start over"), 247, 14, 120, t.muted);
+    box(143, 236, 74, 28, 14, t.tile);
+    middle(UI("跳页", "Go to"), 250, 15, 70, t.accent);
     box(60, 270, 81, 40, 20, t.tile);
     label(UI("设置", "Settings"), 100, 290, 16, 74, 1, t.accent);
     music_button(181, 290, 76, 40);
@@ -669,7 +631,7 @@ static void paint_timeout(void) {
     box(122, 288, 116, 40, 20, t.tile);
     middle(UI("返回", "Back"), 308, 17, 108, t.accent);
 }
-static void paint(void) {
+void paint(void) {
     t = themes[theme];
     box(0, 0, 360, 360, 0, t.bg);
     if (view == SOUND || view == FILTERS || view == GAIN)
@@ -684,6 +646,8 @@ static void paint(void) {
         paint_text();
     else if (view == MENU)
         paint_menu();
+    else if (view == PAGE_JUMP)
+        jump_paint();
     else if (view == TIMEOUT)
         paint_timeout();
     else if (view == SETTINGS || view == BRIGHTNESS || view == ABOUT)
@@ -696,18 +660,16 @@ static void paint(void) {
     paint_battery();
     update = 0;
 }
-static void tick(int elapsed) {
+void tick(int elapsed) {
     index_chunk();
+    jump_poll();
     if (dirty && (delay_save -= elapsed) <= 0 && !locating)
         persist();
 }
-static void finish(void) {
+void finish(void) {
     music_exit();
     close_book();
     free(items);
     items = NULL;
     font_close();
 }
-#ifndef _WIN32
-#include "disc.h"
-#endif

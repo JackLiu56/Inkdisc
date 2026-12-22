@@ -32,6 +32,7 @@ Open a book, tap the center of the page and choose **Music**. Select a track, ta
 | --- | --- | --- |
 | Previous / next page | Tap left / right, or swipe right / left | Volume + / − when playback is stopped |
 | Reading menu | Tap the center of the page | Play when playback is stopped |
+| Go to a page | Tap **Go to** in the reading menu, enter a number and tap **Go** | — |
 | Pause / resume music | Tap **Pause** or **Play** in the player | Play while a track is active |
 | Adjust volume | Tap **−** or **+** in the player | Volume keys while playing or paused |
 | Turn the screen off or wake it | Open **Settings → Screen timeout** from the library or reading menu | Short press Power |
@@ -41,6 +42,7 @@ Tap **Stop** in the player to return the keys to reading mode. Pausing keeps the
 ## Features
 
 - **Reading** — Five text sizes, Paper, Night and Jade themes, automatic progress saving and jumps of about 10% through a book.
+- **Page numbers** — Tap **First** for page 1. You can enter a page while the total shows **…** and cancel while waiting. Changing the font or size changes page numbers.
 - **Books** — Put plain `.txt` files up to 12 MiB each in `Books/`. Use UTF-8, UTF-16 with a byte order mark, or common GBK text. Convert EPUB and PDF books to plain text first.
 - **Music** — Browse local MP3, FLAC and WAV files in `Music/`. Play in order, repeat one, repeat all or shuffle. Drag the progress bar to seek when the duration is known.
 - **Sound** — Adjust 120 volume steps, Low or High digital gain, DRE and six DAC filters. Step 0 mutes playback.
@@ -107,3 +109,5 @@ The [queue test](./inkdisc/tests/queue_test.c) checks frame continuity on Window
 ## Credits
 
 Inkdisc is a third-party project built with the DISC SDK, LVGL, FreeType, lv_drivers and tinyalsa. See the [component notices](./inkdisc/assets/licenses/) for details. The device supplies the system font and audio decoder.
+
+[Source layout, build and tests](./inkdisc/DEVELOPMENT.md)

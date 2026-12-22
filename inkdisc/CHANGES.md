@@ -1,3 +1,10 @@
+# Inkdisc 1.6.0
+
+- Replace Start over with Go to in the reading menu. Enter a page number, or tap First for page 1. The two ten-percent shortcuts stay in place.
+- Accept requests while the book is being paginated. Cancel or correct an out-of-range page without moving the reading position.
+- Split the application into 16 separately compiled C files. Preserve the existing settings and reading progress formats.
+- Add desktop tests for page selection, repositioning after a font change, persistence and playback controls.
+
 # Inkdisc 1.5.0
 
 - Open Settings from the library or the reading menu. About shows the installed build version.

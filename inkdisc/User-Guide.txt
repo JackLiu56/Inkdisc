@@ -1,4 +1,4 @@
-INKDISC 1.5.0
+INKDISC 1.6.0
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
@@ -192,7 +192,15 @@ Select a warm cream background, a dark background or a soft green one.
 
 Position
 Tap -10% or +10% to move through the book in roughly ten-percent steps.
-Tap Start over to return to the beginning. The menu percentage marks
+Tap Go to between the two shortcuts. The keypad shows your current page
+and the total. Enter a number starting at 1 and tap Go. Use the backspace
+key to remove a digit, First to open page 1 or Cancel to keep your place.
+If the total shows an ellipsis, you can still enter a page. Inkdisc waits
+for that page to be ready. You can cancel while waiting. If the number is
+out of range, edit it and try again. The font and text size affect page
+numbers. Inkdisc still saves your position in the text.
+
+The menu percentage marks
 the start of the page. The thin bar below the text marks its end.
 
 Tap Resume to keep reading or Library to return to the book list.

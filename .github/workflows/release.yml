@@ -92,5 +92,5 @@ jobs:
             "Inkdisc-${VERSION}-TF.zip" \
             "Inkdisc-${VERSION}-source.zip" \
             --target "$GITHUB_SHA" \
-            --title "Inkdisc ${VERSION} Build ${GITHUB_RUN_NUMBER}" \
+            --title "Inkdisc ${VERSION}" \
             --generate-notes

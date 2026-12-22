@@ -1,31 +1,25 @@
 /* Windows host test. Link FreeType, build with /utf-8, run in tests directory. */
 #include <assert.h>
 #define INK_GAUGE "test-gauge"
-#include "../reader.c"
-typedef enum {
-    DISC_HW_KEY_POWER = 1,
-    DISC_HW_KEY_PLAY,
-    DISC_HW_KEY_VOLUME_DOWN,
-    DISC_HW_KEY_VOLUME_UP
-} disc_hw_key;
-static uint32_t sim_time;
+#include "test_common.h"
+uint32_t sim_time;
 static int panel = 47, awake = 1, fail_screen, fail_touch;
-static uint32_t now_ms(void) { return sim_time; }
+uint32_t now_ms(void) { return sim_time; }
 static int fail_read, fail_write;
-static int disc_hw_backlight_set(unsigned level) {
+int disc_hw_backlight_set(unsigned level) {
     assert(level > 0 && level <= 100 && awake);
     if (fail_write)
         return -1;
     panel = (int)level;
     return 0;
 }
-static int disc_hw_backlight_get(unsigned *level) {
+int disc_hw_backlight_get(unsigned *level) {
     if (fail_read)
         return -1;
     *level = (unsigned)panel;
     return 0;
 }
-static int disc_hw_screen_set(unsigned brightness) {
+int disc_hw_screen_set(unsigned brightness) {
     if (fail_screen)
         return -1;
     if (!brightness)
@@ -33,7 +27,7 @@ static int disc_hw_screen_set(unsigned brightness) {
     panel = (int)brightness;
     return 0;
 }
-static int disc_hw_touch_set_awake(int value) {
+int disc_hw_touch_set_awake(int value) {
     if (fail_touch)
         return -1;
     if (value)
@@ -41,7 +35,7 @@ static int disc_hw_touch_set_awake(int value) {
     awake = value;
     return 0;
 }
-#include "../screen.h"
+
 static void check_screen(void) {
     assert(view == TEXT && current == 1);
     Pos kept = pages[current];
@@ -133,7 +127,7 @@ static void check_screen(void) {
     puts("PASS: deadlines, rollover, wake guard, progress, key availability, brightness, manual "
          "power and faults");
 }
-static void render(const char *path) {
+void render(const char *path) {
     paint();
     FILE *f = fopen(path, "wb");
     assert(f);
@@ -244,7 +238,7 @@ static void check_layout(const Byte *s, Pos n) {
     for (int i = 0; i < 5; i++) {
         reading_size = sizes[i];
         size_set(reading_size);
-        memset(widths, 0, sizeof widths);
+        reset_width_cache();
         Pos p = 0;
         while (p < n) {
             Page pg = layout(s, n, p, reading_size);
@@ -270,7 +264,7 @@ static void check_layout(const Byte *s, Pos n) {
         }
     }
 }
-#include "music_test.h"
+
 static void gauge_sample(const char *path, const char *text) {
     FILE *f = fopen(path, "wb");
     assert(f && fputs(text, f) >= 0);
@@ -420,11 +414,19 @@ int main(void) {
     tick(10);
     tick(10);
     assert(current == 1 && pages[current] == pos);
+    check_jump();
     check_screen();
     check_music();
     tap(180, 177);
     assert(view == MENU);
     render("menu.raw");
+    for (theme = 1; theme < 3; theme++) {
+        render(theme == 1 ? "menu-night.raw" : "menu-jade.raw");
+        english = 1;
+        render(theme == 1 ? "menu-night-en.raw" : "menu-jade-en.raw");
+        english = 0;
+    }
+    theme = 0;
     open_timeout(122, 295);
     assert(view == TIMEOUT);
     render("timeout.raw");
@@ -464,6 +466,8 @@ int main(void) {
     toggle_menu();
     tap(274, 170);
     tap(180, 232);
+    assert(view == PAGE_JUMP);
+    tap(92, 259);
     tick(20);
     assert(theme == 2 && current == 0);
     render("jade.raw");

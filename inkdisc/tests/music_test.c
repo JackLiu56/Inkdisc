@@ -1,3 +1,4 @@
+#include "test_common.h"
 /* Inject deterministic stereo frames into the same decoder queue and consumer
  * used on DISC. A skipped or duplicated sample fails the counter checks. */
 static int reads, writes, failure, read_mode, drains, level_seen, opens, closes, expected,
@@ -22,7 +23,7 @@ static int simulated_read(int handle, char *out, int len) {
     }
     return frames * 8;
 }
-static int send_block(void *sink, const int32_t *pcm, unsigned frames) {
+int send_block(void *sink, const int32_t *pcm, unsigned frames) {
     assert(sink);
     writes++;
     if (pause_track || !volume_step) {
@@ -45,20 +46,20 @@ static int send_block(void *sink, const int32_t *pcm, unsigned frames) {
         publish_volume(120);
     return failure == 1;
 }
-static void wait_audio(void) { assert(read_mode == 1); }
-static int set_level(void *dac, int step) {
+void wait_audio(void) { assert(read_mode == 1); }
+int set_level(void *dac, int step) {
     assert(dac);
     level_seen = step;
     return 0;
 }
-static int open_device(Output *out, int rate, int config) {
+int open_device(Output *out, int rate, int config) {
     assert(!out->pcm && !out->dac && rate > 0);
     out->pcm = out->dac = out;
     config_seen = config;
     opens++;
     return 0;
 }
-static int close_device(Output *out, int drain) {
+int close_device(Output *out, int drain) {
     if (out->pcm) {
         if (drain)
             drains++;
@@ -85,7 +86,7 @@ static int mock_enqueue(int index, int rate, int offset, int next) {
         end_marker(&mock_pipeline, rc, IN_ORDER, next);
     return rc;
 }
-static void check_audio(void) {
+void check_audio(void) {
     const int at[] = {1, 2, 3, 4, 10, 11, 22, 23, 36, 37, 39, 40, 41, 48, 88, 104, 119, 120};
     const int po[] = {218,210,202,196,160,156,112,110,84,83,81,80,79,72,32,16,1,0};
     for (int p = 0; p < 2; ++p) {
@@ -220,7 +221,7 @@ static void check_audio(void) {
          "and metadata");
 }
 
-static void check_migration(void) {
+void check_migration(void) {
     char saved[CAP];
     strcpy(saved, store);
     strcpy(store, "test-migration");
@@ -256,7 +257,7 @@ static void check_migration(void) {
     strcpy(store, saved);
     puts("PASS: legacy migration, all launch ceilings and invalid profile fallback");
 }
-static void check_music(void) {
+void check_music(void) {
     assert(view == TEXT && current == 1 && !english);
     tap(180, 180);
     tap(181, 289);
@@ -405,6 +406,14 @@ static void check_music(void) {
     assert(!pause_track);
     tap(130, 45);
     assert(view == MENU);
+    tap(180, 245);
+    assert(view == PAGE_JUMP && audio_live(audio_state()));
+    int old_pause = pause_track;
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    assert(view == PAGE_JUMP && pause_track != old_pause);
+    handle_key(DISC_HW_KEY_PLAY, 1);
+    assert(pause_track == old_pause && current == 1);
+    tap(132, 310);
     tap(260, 290);
     assert(view == TEXT && current == 1);
     handle_key(DISC_HW_KEY_VOLUME_UP, 1);

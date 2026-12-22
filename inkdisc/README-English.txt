@@ -1,4 +1,4 @@
-Inkdisc 1.5.0 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.6.0 | Offline TXT reader for SNOWSKY DISC
 
 Upgrade from a previous version
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
@@ -10,6 +10,8 @@ Tap English at the top right of the library or reading menu. Tap 中文 to switc
 
 Reading
 Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. Key shortcuts for reading apply when playback is stopped.
+
+Tap Go to in the reading menu, enter a page number and tap Go. First returns to page 1. Cancel leaves your position unchanged. Page numbers depend on the font and text size.
 
 Music
 Tap Music in the library or reading menu and select a local MP3, FLAC or WAV. Return using Library or Menu. While playing or paused, use touch to read, Play to pause or resume, and the volume keys to adjust volume. These keys work with the display off. Start quietly. Launch volume is capped at 32 on Low and 26 on High. Stop releases the wired output. Requires the newer FiiO decoder in the firmware.

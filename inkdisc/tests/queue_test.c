@@ -1,15 +1,7 @@
 /* MSVC /std:c11 queue_test.c. Run the production PCM queue concurrently with
  * counters in both channels, uneven song lengths and multiple sample rates. */
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "../audio_backend.h"
 #include <assert.h>
-#define READ_AUDIO(x) ((int)InterlockedCompareExchange((volatile LONG *)&(x), 0, 0))
-#define SEND_AUDIO(x, v) ((void)InterlockedExchange((volatile LONG *)&(x), (LONG)(v)))
-#include "../engine.h"
 static Pipeline q;
 static int in_frame, out_frame, remaining, opened, closed, drained;
 static int read_pcm(int handle, char *buffer, int bytes) {
@@ -26,8 +18,8 @@ static int read_pcm(int handle, char *buffer, int bytes) {
     remaining -= n;
     return n * 8;
 }
-static void wait_audio(void) { Sleep(1); }
-static int open_device(Output *o, int rate, int config) {
+void wait_audio(void) { Sleep(1); }
+int open_device(Output *o, int rate, int config) {
     (void)rate;
     (void)config;
     assert(!o->pcm);
@@ -35,7 +27,7 @@ static int open_device(Output *o, int rate, int config) {
     opened++;
     return 0;
 }
-static int close_device(Output *o, int drain) {
+int close_device(Output *o, int drain) {
     if (o->pcm) {
         closed++;
         drained += drain;
@@ -43,11 +35,11 @@ static int close_device(Output *o, int drain) {
     memset(o, 0, sizeof *o);
     return 0;
 }
-static int set_level(void *dac, int step) {
+int set_level(void *dac, int step) {
     assert(dac && step == curve_code(START_LIMIT, 0));
     return 0;
 }
-static int send_block(void *sink, const int32_t *src, unsigned frames) {
+int send_block(void *sink, const int32_t *src, unsigned frames) {
     assert(sink && frames && frames <= BLOCK);
     for (unsigned k = 0; k < frames; k++) {
         ++out_frame;
