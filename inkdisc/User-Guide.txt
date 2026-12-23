@@ -1,4 +1,4 @@
-INKDISC 1.8.1
+INKDISC 1.8.2
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
@@ -194,6 +194,8 @@ without opening a file. When you lift your finger, the list settles on
 whole rows. Tap an arrow to move four rows or use the volume keys when
 music is stopped. Returning to a parent folder restores your position.
 
+In folders with more than four items, the curved scrollbar on the
+right shows your position. The highlighted segment moves as you scroll.
 The range at the top shows which items are in view. A plus sign after
 the total means the folder exceeds the limit of 4,096 visible entries.
 Split the contents into smaller folders to see all entries.

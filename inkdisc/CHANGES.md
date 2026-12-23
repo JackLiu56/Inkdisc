@@ -1,3 +1,9 @@
+# Inkdisc 1.8.2
+
+- Curve the scrollbar along the right edge of the round screen in the book and music lists. Its rounded thumb follows the list as you drag or flick.
+- Keep the thumb visible in long folders and hide the bar when everything fits on screen.
+- Cache the shape of the arc and test the scrollbar at the start, middle and end of the list in all three themes.
+
 # Inkdisc 1.8.1
 
 - Display the DISC local time in 24-hour format alongside the battery on every screen.

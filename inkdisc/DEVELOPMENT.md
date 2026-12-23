@@ -45,6 +45,8 @@ Settings use a separate data/motion file. Bits 0 and 1 enable button and menu fe
 
 The list owns touches that start inside its four-row viewport. A drag cancels the pending tap. On release, elapsed time drives deceleration and alignment to the nearest 44-pixel row. Turning off Menus skips both animations. Six cached strips store the icons and labels, using about 185 KiB for pixels. Parent positions are kept separately for the two lists until the app closes.
 
+The book and music lists share the right-edge scrollbar in paint.c. Its centerline is 12 pixels inside the circular display. The renderer caches antialiasing coverage for the track and thumb independently of the theme. Pixel offsets map to angles, so the thumb moves continuously during a drag and snaps with the list.
+
 ## Desktop checks
 
 Use a disposable copy of the source on Windows. Run `inkdisc\tests\run.cmd` from an x64 Visual Studio Developer Command Prompt. Set SDK_ROOT to the SDK directory, put the x64 freetype.dll directory on PATH, and install Microsoft YaHei. The tests use simulated hardware and the production pagination, storage and PCM code. They write temporary files and 360 × 360 BGRA captures in the test directory.

@@ -283,13 +283,8 @@ void browser_draw(Entry *entries, int count, int *top, int limited,
     box(0, 0, 360, LIST_TOP, 0, t.bg);
     box(0, LIST_BOTTOM, 360, 360 - LIST_BOTTOM, 0, t.bg);
     box(62, LIST_TOP, 236, 1, 0, t.rule);
-    if (max) {
-        int h = 116 * SHOWN / count;
-        if (h < 16) h = 16;
-        int y = 125 + list.pos * (116 - h) / (max * LIST_ROW);
-        box(328, 125, 3, 116, 1, t.rule);
-        box(328, y, 3, h, 1, t.accent);
-    }
+    if (max)
+        arc_scrollbar(count, list.pos, max * LIST_ROW);
     if (list.pos > 0)
         chevron(78, -1);
     if (list.pos < max * LIST_ROW)

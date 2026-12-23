@@ -44,6 +44,76 @@ void stroke(int x, int y, int a, int b, int width, Color c) {
         box(x + (a - x) * i / n - width / 2, y + (b - y) * i / n - width / 2, width, width,
             width / 2, c);
 }
+/* The track follows the display edge at a 12 px inset. Cache coverage,
+ * not colors, so the same narrow strips work with every theme. */
+enum { ARC_RADIUS = 168, ARC_RISE = 82, ARC_TOP = 95, ARC_ROWS = 170, ARC_COLS = 8 };
+static const double arc_center = 179.5;
+typedef struct {
+    uint16_t x;
+    Byte track[ARC_COLS], thumb[ARC_COLS];
+} ArcRow;
+static ArcRow arc_rows[ARC_ROWS];
+
+static Byte coverage(double distance, double half_width) {
+    double a = half_width + 0.5 - distance;
+    return a <= 0 ? 0 : a >= 1 ? 255 : (Byte)(a * 255 + 0.5);
+}
+static void prepare_arc(void) {
+    double cap_x = sqrt(ARC_RADIUS * ARC_RADIUS - ARC_RISE * ARC_RISE);
+    for (int i = 0; i < ARC_ROWS; i++) {
+        ArcRow *row = &arc_rows[i];
+        double dy = fabs(ARC_TOP + i - arc_center);
+        row->x = (uint16_t)(arc_center + sqrt(ARC_RADIUS * ARC_RADIUS - dy * dy)) - 3;
+        for (int j = 0; j < ARC_COLS; j++) {
+            double dx = row->x + j - arc_center;
+            double d = fabs(hypot(dx, dy) - ARC_RADIUS);
+            row->thumb[j] = coverage(d, 2);
+            if (dy * cap_x > dx * ARC_RISE)
+                d = hypot(dx - cap_x, dy - ARC_RISE);
+            row->track[j] = coverage(d, 1.5);
+        }
+    }
+}
+void arc_scrollbar(int count, int pos, int max_pos) {
+    if (count <= SHOWN || max_pos <= 0)
+        return;
+    if (!arc_rows[0].x)
+        prepare_arc();
+    /* Map scroll distance to angle. Keep the thumb at least 19 px long
+     * even in a directory of 4096 entries. */
+    const double half = asin((double)ARC_RISE / ARC_RADIUS);
+    double length = fmax(19.0 / ARC_RADIUS, 2 * half * SHOWN / count);
+    double start = -half + (2 * half - length) * pos / max_pos;
+    double end = start + length;
+    double ax = ARC_RADIUS * cos(start), ay = ARC_RADIUS * sin(start);
+    double bx = ARC_RADIUS * cos(end), by = ARC_RADIUS * sin(end);
+    for (int i = 0; i < ARC_ROWS; i++) {
+        const ArcRow *row = &arc_rows[i];
+        int y = ARC_TOP + i;
+        for (int j = 0; j < ARC_COLS; j++)
+            pixel(row->x + j, y, t.rule, row->track[j]);
+
+        double dy = y - arc_center;
+        if (dy < ay - 2.5 || dy > by + 2.5)
+            continue;
+        /* Only the two moving caps need new edge samples. */
+        int cap = dy < ay + 2.5 || dy > by - 2.5;
+        for (int j = 0; j < ARC_COLS; j++) {
+            Byte a = row->thumb[j];
+            if (!a)
+                continue;
+            int x = row->x + j;
+            if (cap) {
+                double dx = x - arc_center;
+                if (dy * ax < ay * dx)
+                    a = coverage(hypot(dx - ax, dy - ay), 2);
+                else if (dy * bx > by * dx)
+                    a = coverage(hypot(dx - bx, dy - by), 2);
+            }
+            pixel(x, y, t.accent, a);
+        }
+    }
+}
 void arrow(int x, int y, int dir, Color color) {
     stroke(x - dir * 4, y - 7, x + dir * 3, y, 3, color);
     stroke(x + dir * 3, y, x - dir * 4, y + 7, 3, color);

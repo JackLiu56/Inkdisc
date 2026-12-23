@@ -1,4 +1,4 @@
-Inkdisc 1.8.1 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.8.2 | Offline TXT reader for SNOWSKY DISC
 
 Upgrade from a previous version
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
@@ -9,7 +9,7 @@ Copy apps, Books and Music to the TF card root. In the DISC file browser, open a
 Tap English at the top right of the library or reading menu. Tap 中文 to switch back. Your choice is saved on the card. Book titles, text and the launcher name do not change.
 
 Reading
-Drag up or down in the library or music list. Flick to scroll farther. Tap a moving list to stop it, then tap a row to open it. Up returns to the previous position in the parent folder.
+Drag up or down in the library or music list. Flick to scroll farther. In folders with more than four items, a curved bar along the right edge shows your position. Tap a moving list to stop it, then tap a row to open it. Up returns to the previous position in the parent folder.
 
 Open a TXT file. Tap left or right to turn pages, swipe horizontally, or use Volume + for previous and Volume - for next. Tap the center or press Play to adjust size, theme and position. Select Library to go back. Tap Exit in the library to quit. A short power press turns the screen off or on. Key shortcuts for reading apply when playback is stopped.
 

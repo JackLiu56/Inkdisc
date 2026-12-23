@@ -86,11 +86,40 @@ static void demo(void) {
     motion_frame(16400);
     assert(view == SHELF && !strcmp(dir, ROOT "/Books") && first == parent_top && first == 7);
 }
+/* Sample the middle of the curved track on the actual rendered screen. */
+static Color arc_color(int y) {
+    double dy = y - 179.5;
+    int x = (int)round(179.5 + sqrt(168 * 168 - dy * dy));
+    return image[y * 360 + x] & 0xffffffu;
+}
+static void check_arc(void) {
+    int original = theme;
+    for (theme = 0; theme < 3; ++theme) {
+        total = SHOWN;
+        first = 0;
+        paint();
+        assert(arc_color(180) == t.bg);
+        total = 20;
+        paint();
+        assert(arc_color(98) == t.accent && arc_color(180) == t.rule);
+        assert(arc_color(261) == t.rule && (image[180 * 360 + 329] & 0xffffffu) == t.bg);
+        first = 8;
+        paint();
+        assert(arc_color(98) == t.rule && arc_color(180) == t.accent && arc_color(261) == t.rule);
+        first = 16;
+        paint();
+        assert(arc_color(98) == t.rule && arc_color(261) == t.accent);
+    }
+    theme = original;
+    first = 0;
+    puts("PASS: hidden, top, middle and bottom arc positions across three themes");
+}
 void check_browser(void) {
     int orig_theme = theme;
     MotionOptions saved_motion = motion;
     motion = (MotionOptions){1, 1, PAGE_COVER, 1};
     folders();
+    check_arc();
     motion_reset();
     motion_frame(0);
     assert(!browser_down(100, 75, 0));
@@ -160,6 +189,7 @@ void check_browser(void) {
     first = LIMIT - 1;
     render("browser-limit.raw");
     assert(first == LIMIT - SHOWN);
+    assert(arc_color(261) == t.accent && arc_color(250) == t.accent && arc_color(235) == t.rule);
     limited = first = 0;
     total = 2;
     render("browser-two.raw");
@@ -205,6 +235,7 @@ void check_song_scroll(void) {
     assert(playlist == queue && list_count == count && position_song == current_song);
     assert(audio_state() == state);
     snapshot("browser-songs.raw");
+    assert(arc_color(98) == t.rule && arc_color(261) == t.accent);
     assert(browser_down(120, 128, 1700));
     assert(browser_up(120, 212, 1740));
     stop_at(2000);

@@ -11,6 +11,7 @@ typedef struct {
 void reset_width_cache(void);
 void box(int x, int y, int w, int h, int r, Color c);
 void stroke(int x, int y, int a, int b, int width, Color c);
+void arc_scrollbar(int count, int pos, int max_pos);
 void arrow(int x, int y, int dir, Color color);
 void book_icon(int x, int y, int size, Color ink, Color paper);
 int font_open(const char *name);
