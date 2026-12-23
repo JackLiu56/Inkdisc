@@ -270,6 +270,54 @@ static void gauge_sample(const char *path, const char *text) {
     assert(f && fputs(text, f) >= 0);
     assert(!fclose(f));
 }
+static time_t local_stamp(int hour, int minute, int second) {
+    struct tm local = {0};
+    local.tm_year = 126;
+    local.tm_mon = 0;
+    local.tm_mday = 14;
+    local.tm_hour = hour;
+    local.tm_min = minute;
+    local.tm_sec = second;
+    local.tm_isdst = -1;
+    time_t stamp = mktime(&local);
+    assert(stamp != (time_t)-1);
+    return stamp;
+}
+static void check_clock(void) {
+    test_wall_time = local_stamp(23, 59, 59);
+    update = 0;
+    poll_clock(UINT32_MAX - 499, 0);
+    assert(update && !strcmp(clock_text, "23:59"));
+    ++test_wall_time;
+    update = 0;
+    poll_clock(499, 0);
+    assert(!update && !strcmp(clock_text, "23:59"));
+    poll_clock(500, 0);
+    assert(update && !strcmp(clock_text, "00:00"));
+    update = 0;
+    test_wall_time += 36;
+    poll_clock(1500, 0);
+    assert(!update);
+    test_wall_time = local_stamp(8, 7, 0);
+    poll_clock(2700, 1);
+    assert(!update && !strcmp(clock_text, "00:00"));
+    poll_clock(2701, 0);
+    assert(update && !strcmp(clock_text, "08:07"));
+    test_wall_time -= 3600;
+    poll_clock(3701, 0);
+    assert(!strcmp(clock_text, "07:07"));
+    test_wall_time = (time_t)-1;
+    poll_clock(4701, 0);
+    assert(!strcmp(clock_text, "--:--"));
+    update = 0;
+    poll_clock(5701, 0);
+    assert(!update);
+    test_wall_time = local_stamp(14, 35, 0);
+    poll_clock(6701, 0);
+    assert(update && !strcmp(clock_text, "14:35"));
+    puts("PASS: local clock, midnight, rollover, minute refresh, sleep, time change and recovery");
+}
+
 static void check_gauge(void) {
     assert(!_mkdir(INK_GAUGE));
     poll_battery(0, 0);
@@ -315,6 +363,7 @@ int main(void) {
     assert(font_open("C:/Windows/Fonts/msyh.ttc"));
     assert(start_reader("../assets"));
     assert(have_gbk);
+    check_clock();
     check_gauge();
     assert(!quit);
     scale = 1;
@@ -401,6 +450,20 @@ int main(void) {
     tick(10);
     assert(current == 0 && used > 3);
     render("page.raw");
+    static Color before[360 * 360];
+    memcpy(before, image, sizeof before);
+    test_wall_time = local_stamp(22, 8, 0);
+    poll_clock(8000, 0);
+    paint();
+    assert(memcmp(before, image, 360 * STATUS_HEIGHT * sizeof(Color)));
+    const int start = STATUS_HEIGHT * 360;
+    assert(!memcmp(before + start, image + start, sizeof before - start * sizeof(Color)));
+    assert(current == 0 && reader_page() == 1);
+    test_wall_time = local_stamp(14, 35, 0);
+    poll_clock(9000, 0);
+    paint();
+    assert(!memcmp(before, image, sizeof before));
+    puts("PASS: clock repaint leaves the title, text, page number and position unchanged");
     tap(289, 133);
     tick(20);
     assert(current == 1);

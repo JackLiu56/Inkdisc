@@ -50,6 +50,7 @@ void check_motion(void) {
                 if (style != PAGE_OFF) {
                     assert(motion_frame(stamp + ms[speed] / 2));
                     assert(memcmp(reference, image, sizeof image));
+                    assert(!memcmp(reference, image, STATUS_HEIGHT * 360 * sizeof(Color)));
                     memcpy(reference, image, sizeof image);
                     assert(motion_frame(stamp + ms[speed]));
                     assert(memcmp(reference, image, sizeof image));
@@ -74,9 +75,20 @@ void check_motion(void) {
     puts("PASS: four page modes, three speeds, both directions, rollover and rapid turns");
 
     motion = (MotionOptions){1, 1, PAGE_COVER, 1};
-    toggle_menu();
+    int pct = battery_percent, charging = battery_charging;
+    battery_percent = 100;
+    battery_charging = 1;
+    update = 1;
     frames(1);
+    snapshot("clock-full.raw");
+    memcpy(reference, image, STATUS_HEIGHT * 360 * sizeof(Color));
+    toggle_menu();
+    frames(3);
+    assert(!memcmp(reference, image, STATUS_HEIGHT * 360 * sizeof(Color)));
     assert(motion_skip_menu());
+    battery_percent = pct;
+    battery_charging = charging;
+    update = 1;
     frames(1);
     assert(!motion_busy() && view == MENU);
     for (int i = 0; i < 3; i++) {

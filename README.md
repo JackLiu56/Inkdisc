@@ -51,6 +51,7 @@ Tap **Stop** in the player to return the keys to reading mode. Pausing keeps the
 - **Animations** — Open **Settings → Animations** to toggle button and menu feedback. Tap **Page turn** to preview Cover, Slide or Fade, or choose Off. Speed applies to menu and page transitions.
 - **Brightness** — In **Settings → Brightness**, drag the slider or tap **− / +** to adjust the backlight from 5% to 100%. Inkdisc remembers your choice. **Follow system** uses the brightness at launch. Exiting normally restores that level.
 - **About** — Open **Settings → About** to check the installed version, even when offline.
+- **Clock** — Every screen shows the local time on your DISC in 24-hour format beside the battery. The clock stays in place during page turns and refreshes when you wake the screen.
 - **Screen timeout** — Set the timeout to 30 seconds or to 1, 2, 5 or 10 minutes. Choose **Never** to keep the display on. The default is two minutes.
 
 <details>

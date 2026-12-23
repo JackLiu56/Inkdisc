@@ -1,4 +1,4 @@
-Inkdisc 1.8.0 | Offline TXT reader for SNOWSKY DISC
+Inkdisc 1.8.1 | Offline TXT reader for SNOWSKY DISC
 
 Upgrade from a previous version
 Exit Inkdisc. Merge the contents of apps/inkdisc into the existing folder on your TF card. Replace matching files but keep your data directory, custom font and Books folder. Use the DISC file browser to install apps/inkdisc/app.json again to refresh the installation.
@@ -21,7 +21,8 @@ Tap Music in the library or reading menu and select a local MP3, FLAC or WAV. Re
 Sound
 Sound > Gain keeps the volume number fixed. Lower the volume before selecting High, which raises the level by 6 dB immediately. Both headphone outputs use the same curve. Sound also controls order, DRE and the DAC filter. Tap or drag the timeline to seek. Equal-rate tracks share a continuous output stream on automatic changes. MP3 padding, rate switches and storage delays can cause gaps. See the user guide for hardware limitations.
 
-Battery
+Clock and battery
+The top of every screen shows local time from the DISC in 24-hour format. The clock stays still during animations and refreshes on wake. If the time is unavailable, the clock shows --:--.
 The battery icon shows a percentage, a green lightning bolt while charging, a red warning at 15% or below when discharging, or -- if unavailable. Updates pause when the screen is off.
 
 Animations

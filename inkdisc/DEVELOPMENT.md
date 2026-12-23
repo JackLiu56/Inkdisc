@@ -22,7 +22,7 @@ The TF card layout is written to `inkdisc/build/tfcard/`. The Makefile reads VER
 | page_jump.c | Keypad, range checks, cancellation and pending requests |
 | text.c, paint.c | Decoding, round layout, fonts, text widths and drawing |
 | storage.c | Paths and persistent settings |
-| settings.c, screen.c, battery.c | Brightness, About, sleep, hardware keys and battery |
+| settings.c, screen.c, battery.c | Brightness, About, sleep, hardware keys, local time and battery |
 | music.c, player_ui.c | Library, playlist, playback controls and sound screens |
 | audio.c, engine.c | Decoder worker, PCM queue and output |
 | track_info.c, gain_check.c | Metadata and optional read-only mixer diagnostics |
@@ -35,7 +35,9 @@ The reader exposes page numbers starting at 1. The final entry of the offset arr
 
 Use button_box for a control with a background or button_area for a row or icon. Register controls during painting. The release handler dispatches the original control center only when the gesture remains on that control. Brightness and seeking retain their own drag handlers.
 
-The compositor holds two extra 360 × 360 32-bit snapshots (1,036,800 bytes total). Input changes the reader state immediately. Intermediate frames use the snapshots without repeating text layout. A new page request interrupts an unfinished turn. Tapping a moving menu finishes it without activating a control underneath. The battery stays in place.
+The compositor holds two extra 360 × 360 32-bit snapshots (1,036,800 bytes total). Input changes the reader state immediately. Intermediate frames use the snapshots without repeating text layout. A new page request interrupts an unfinished turn. Tapping a moving menu finishes it without activating a control underneath. The top STATUS_HEIGHT rows stay fixed, including the clock and charging indicator.
+
+The display loop calls poll_clock separately from the battery gauge. Monotonic ticks throttle clock reads to once per second while awake. The wall clock supplies local time, so changing the system time cannot affect animation timing or screen timeout. Only a change in the displayed HH:MM or availability requests a repaint. The first iteration after sleep bypasses the throttle.
 
 Settings use a separate data/motion file. Bits 0 and 1 enable button and menu feedback, bits 2–3 select the page effect and bits 4–5 select speed. The second field is the format version. Invalid or absent settings use defaults.
 

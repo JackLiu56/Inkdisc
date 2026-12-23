@@ -1,3 +1,9 @@
+# Inkdisc 1.8.1
+
+- Display the DISC local time in 24-hour format alongside the battery on every screen.
+- Keep the clock and charging indicator fixed during page turns and menu transitions. Book layout and pagination are unchanged.
+- Pause clock checks while the screen is off and refresh on wake. A failed clock read shows --:-- until the next successful check.
+
 # Inkdisc 1.8.0
 
 - Scroll vertically in the book and music lists. Flick for momentum and tap to stop without opening a file. Rows snap into place when scrolling ends.

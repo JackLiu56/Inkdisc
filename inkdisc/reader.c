@@ -640,7 +640,7 @@ void paint(void) {
         middle(UI("轻触返回", "Tap to return"), 205, 17, 210, t.accent);
     }
     paint_volume();
-    paint_battery();
+    paint_status();
     update = 0;
 }
 void tick(int elapsed) {

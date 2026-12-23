@@ -1,6 +1,7 @@
 #include "browser.h"
 #include "animation.h"
 #include "button.h"
+#include "battery.h"
 #include "reader.h"
 #include "storage.h"
 
@@ -65,9 +66,9 @@ static Color blend(Color a, Color b, unsigned mix) {
                        | ((((a & 0xff00) * inv + (b & 0xff00) * mix) >> 8) & 0xff00);
 }
 static void composite(unsigned p) {
-    /* Leave the battery in place. A style preview moves only the sample card. */
-    int x = demo ? 60 : 0, y = demo ? 74 : 24;
-    int w = demo ? 240 : 360, h = demo ? 78 : 336;
+    /* Keep the clock and battery fixed. A style preview moves only the sample card. */
+    int x = demo ? 60 : 0, y = demo ? 74 : STATUS_HEIGHT;
+    int w = demo ? 240 : 360, h = demo ? 78 : 360 - y;
     if (effect == MENU_UP || effect == MENU_DOWN) {
         int n = (int)p * h / 256;
         Color *dst = image + y * 360;

@@ -1,4 +1,4 @@
-INKDISC 1.8.0
+INKDISC 1.8.1
 Offline TXT reader for SNOWSKY DISC
 
 QUICK START
@@ -12,6 +12,20 @@ library or the reading menu. Tap 中文 in the same spot to switch back.
 Inkdisc remembers your choice. The launcher always shows 墨页. Book
 titles, folder names and the text of each book stay in their original
 language.
+
+CLOCK AND BATTERY
+
+The top of each screen shows the local time on your DISC in 24-hour
+format and the battery percentage. Both stay in place during page turns
+and menu transitions. The clock shows --:-- if the time cannot be read.
+
+A green lightning bolt indicates charging. The battery indicator turns
+red at 15% or below while discharging. If the gauge is unavailable,
+the percentage reads --. Inkdisc leaves charging management to the system.
+
+The clock display changes once a minute. Inkdisc checks the battery
+every three seconds. Both checks pause when the screen turns off and
+resume immediately when you wake it.
 
 LISTEN WHILE READING
 
@@ -66,11 +80,6 @@ Inkdisc saves volume and gain in apps/inkdisc/data/sound_v2.
 On launch the maximum recalled step is 32 on Low and 26 on High.
 This keeps startup at -52 dB or quieter. Settings from sound_v1 are
 imported without overwriting that file.
-The top of each screen shows battery percentage. A green lightning
-bolt indicates charging. The indicator turns red at 15% or below
-when discharging. If the gauge is unavailable the display reads --.
-The indicator refreshes every three seconds while awake and on wake.
-Inkdisc leaves charging management to the system.
 
 When total duration is known, tap or drag the bar below the track details.
 Release to seek to a whole second. Seeking keeps pause active if you were

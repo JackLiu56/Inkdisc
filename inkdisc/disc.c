@@ -205,6 +205,7 @@ int disc_run(void) {
         int key_available = keys(key);
         music_poll(dt > 5000 ? 5000 : (int)dt);
         poll_battery(now, asleep);
+        poll_clock(now, asleep);
         if (!asleep) {
             int loading = locating;
             tick(dt > 5000 ? 5000 : (int)dt);
